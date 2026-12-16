@@ -50,8 +50,8 @@ jobs:
             "<uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" android:maxSdkVersion=\"30\" />",
             "<uses-feature android:name=\"android.hardware.bluetooth_le\" android:required=\"true\" />"
           ].join("\n    ");
-          if (!xml.includes("BLUETOOTH_SCAN")) {
-            xml = xml.replace(/<manifest\b[^>]*>/, (match) => match + "\n    " + perms);
+          if (!xml.includes("ACCESS_FINE_LOCATION")) {
+            xml = xml.replace(/<manifest\b[\s\S]*?>/, (match) => match + "\n    " + perms);
           }
           fs.writeFileSync(p, xml, "utf8");
           '
