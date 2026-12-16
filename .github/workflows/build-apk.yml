@@ -27,11 +27,14 @@ jobs:
       - name: Install Capacitor and BLE plugin
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor-community/bluetooth-le@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor-community/bluetooth-le@6 @capacitor/assets
 
-      - name: Add Android platform and sync
+      - name: Add Android platform and generate icons
         run: |
           npx cap add android
+          if [ -f "assets/logo.png" ]; then
+            npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#2563eb'
+          fi
           npx cap sync android
 
       - name: Add BLE permissions to AndroidManifest.xml
@@ -41,11 +44,11 @@ jobs:
           const p = "android/app/src/main/AndroidManifest.xml";
           let xml = fs.readFileSync(p, "utf8");
           const perms = [
-            "<uses-permission android:name=\"android:permission.BLUETOOTH_SCAN\" android:usesPermissionFlags=\"neverForLocation\" />",
-            "<uses-permission android:name=\"android:permission.BLUETOOTH_CONNECT\" />",
-            "<uses-permission android:name=\"android:permission.ACCESS_FINE_LOCATION\" android:maxSdkVersion=\"30\" />",
-            "<uses-permission android:name=\"android:permission.ACCESS_COARSE_LOCATION\" android:maxSdkVersion=\"30\" />",
-            "<uses-feature android:name=\"android:hardware.bluetooth_le\" android:required=\"true\" />"
+            "<uses-permission android:name=\"android.permission.BLUETOOTH_SCAN\" android:usesPermissionFlags=\"neverForLocation\" />",
+            "<uses-permission android:name=\"android.permission.BLUETOOTH_CONNECT\" />",
+            "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" android:maxSdkVersion=\"30\" />",
+            "<uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" android:maxSdkVersion=\"30\" />",
+            "<uses-feature android:name=\"android.hardware.bluetooth_le\" android:required=\"true\" />"
           ].join("\n    ");
           if (!xml.includes("BLUETOOTH_SCAN")) {
             xml = xml.replace(/<manifest\b[^>]*>/, (match) => match + "\n    " + perms);
