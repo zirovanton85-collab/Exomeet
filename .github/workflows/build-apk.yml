@@ -33,28 +33,52 @@ jobs:
         run: |
           npx cap add android
           if [ -f "assets/logo.png" ]; then
-            npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#2563eb'
+            cat << 'EOF' > capacitor.assets.json
+          {
+            "assets": {
+              "android": {
+                "icon-only": {
+                  "source": "assets/logo.png"
+                },
+                "icon-foreground": {
+                  "source": "assets/logo.png"
+                },
+                "icon-background": {
+                  "color": "#ffffff"
+                },
+                "splash": {
+                  "source": "assets/logo.png",
+                  "color": "#ffffff",
+                  "colorDark": "#ffffff"
+                }
+              }
+            }
+          }
+          EOF
+            npx capacitor-assets generate --android
           fi
           npx cap sync android
 
       - name: Add BLE permissions to AndroidManifest.xml
         run: |
-          node -e '
-          const fs = require("fs");
-          const p = "android/app/src/main/AndroidManifest.xml";
-          let xml = fs.readFileSync(p, "utf8");
+          cat << 'EOF' > add_perms.js
+          const fs = require('fs');
+          const p = 'android/app/src/main/AndroidManifest.xml';
+          let xml = fs.readFileSync(p, 'utf8');
           const perms = [
-            "<uses-permission android:name=\"android.permission.BLUETOOTH_SCAN\" android:usesPermissionFlags=\"neverForLocation\" />",
-            "<uses-permission android:name=\"android.permission.BLUETOOTH_CONNECT\" />",
-            "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" android:maxSdkVersion=\"30\" />",
-            "<uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" android:maxSdkVersion=\"30\" />",
-            "<uses-feature android:name=\"android.hardware.bluetooth_le\" android:required=\"true\" />"
-          ].join("\n    ");
-          if (!xml.includes("ACCESS_FINE_LOCATION")) {
-            xml = xml.replace(/<manifest\b[\s\S]*?>/, (match) => match + "\n    " + perms);
+            '<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />',
+            '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />',
+            '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />',
+            '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="30" />',
+            '<uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />'
+          ].join('\n    ');
+          if (!xml.includes('ACCESS_FINE_LOCATION')) {
+            xml = xml.replace(/<manifest\b[\s\S]*?>/, (m) => m + '\n    ' + perms);
           }
-          fs.writeFileSync(p, xml, "utf8");
-          '
+          fs.writeFileSync(p, xml, 'utf8');
+          console.log('Updated AndroidManifest.xml successfully');
+          EOF
+          node add_perms.js
 
       - name: Build Debug APK
         run: |
