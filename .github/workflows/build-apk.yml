@@ -48,7 +48,7 @@ jobs:
             "<uses-feature android:name=\"android:hardware.bluetooth_le\" android:required=\"true\" />"
           ].join("\n    ");
           if (!xml.includes("BLUETOOTH_SCAN")) {
-            xml = xml.replace(">", ">\n    " + perms);
+            xml = xml.replace(/<manifest\b[^>]*>/, (match) => match + "\n    " + perms);
           }
           fs.writeFileSync(p, xml, "utf8");
           '
