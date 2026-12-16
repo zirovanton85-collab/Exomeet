@@ -24,8 +24,10 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Install dependencies
-        run: npm install
+      - name: Install Capacitor and BLE plugin
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor-community/bluetooth-le@6
 
       - name: Add Android platform and sync
         run: |
@@ -46,7 +48,7 @@ jobs:
             "<uses-feature android:name=\"android:hardware.bluetooth_le\" android:required=\"true\" />"
           ].join("\n    ");
           if (!xml.includes("BLUETOOTH_SCAN")) {
-            xml = xml.replace("<manifest ", "<manifest ").replace(">", ">\n    " + perms);
+            xml = xml.replace(">", ">\n    " + perms);
           }
           fs.writeFileSync(p, xml, "utf8");
           '
