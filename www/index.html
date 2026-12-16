@@ -215,6 +215,9 @@ async function connectBLE() {
     try {
       logMsg('Инициализация Bluetooth LE...');
       await BleClient.initialize();
+      if (typeof BleClient.requestPermissions === 'function') {
+        await BleClient.requestPermissions();
+      }
 
       const device = await BleClient.requestDevice({
         services: [SERVICE_UUID],
