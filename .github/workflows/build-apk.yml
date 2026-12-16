@@ -34,45 +34,65 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Apply icon and BLE permissions
+      - name: Apply full-bleed icon and BLE permissions
         run: |
-          node -e '
-          const fs = require("fs");
-          const path = require("path");
+          cat << 'EOF' > prepare_android.js
+          const fs = require('fs');
+          const path = require('path');
+          const { execSync } = require('child_process');
 
-          if (fs.existsSync("assets/logo.png")) {
-            const resDir = "android/app/src/main/res";
+          const logoSrc = 'assets/logo.png';
+          const fullBleedLogo = '/tmp/logo_fullbleed.png';
+
+          if (fs.existsSync(logoSrc)) {
+            let iconReady = logoSrc;
+            try {
+              execSync(
+                `python3 -c "from PIL import Image; im = Image.open('${logoSrc}').convert('RGBA'); w, h = im.size; s = min(w, h); im = im.crop(((w-s)//2, (h-s)//2, (w+s)//2, (h+s)//2)).resize((1024, 1024), Image.Resampling.LANCZOS); im.save('${fullBleedLogo}')"`,
+                { stdio: 'pipe' }
+              );
+              iconReady = fullBleedLogo;
+              console.log('Scaled logo to 1024x1024 full-bleed via Python PIL');
+            } catch (_) {
+              console.log('PIL not available, copying original assets/logo.png');
+            }
+
+            const resDir = 'android/app/src/main/res';
             for (const entry of fs.readdirSync(resDir)) {
-              if (entry.startsWith("mipmap-")) {
+              if (entry.startsWith('mipmap-')) {
                 const dir = path.join(resDir, entry);
-                for (const target of ["ic_launcher_foreground.png", "ic_launcher.png", "ic_launcher_round.png"]) {
+                for (const target of ['ic_launcher_foreground.png', 'ic_launcher.png', 'ic_launcher_round.png']) {
                   if (fs.existsSync(path.join(dir, target))) {
-                    fs.copyFileSync("assets/logo.png", path.join(dir, target));
+                    fs.copyFileSync(iconReady, path.join(dir, target));
                   }
                 }
               }
             }
           }
 
-          const manifestPath = "android/app/src/main/AndroidManifest.xml";
-          let xml = fs.readFileSync(manifestPath, "utf8");
+          const manifestPath = 'android/app/src/main/AndroidManifest.xml';
+          let xml = fs.readFileSync(manifestPath, 'utf8');
           const perms = [
-            "<uses-permission android:name=\"android.permission.BLUETOOTH\" android:maxSdkVersion=\"30\" />",
-            "<uses-permission android:name=\"android.permission.BLUETOOTH_ADMIN\" android:maxSdkVersion=\"30\" />",
-            "<uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" />",
-            "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" />",
-            "<uses-permission android:name=\"android.permission.BLUETOOTH_SCAN\" android:usesPermissionFlags=\"neverForLocation\" />",
-            "<uses-permission android:name=\"android.permission.BLUETOOTH_CONNECT\" />",
-            "<uses-feature android:name=\"android.hardware.bluetooth_le\" android:required=\"true\" />"
-          ].join("\n    ");
+            '<uses-permission android:name="android.permission.BLUETOOTH" />',
+            '<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />',
+            '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+            '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+            '<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />',
+            '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />',
+            '<uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />'
+          ].join('\n    ');
 
-          if (!xml.includes("android.permission.ACCESS_FINE_LOCATION")) {
-            xml = xml.replace(/<manifest\b[\s\S]*?>/, (m) => m + "\n    " + perms);
+          xml = xml.replace(/<uses-permission[^>]*android:name="android\.permission\.BLUETOOTH"[^>]*\/>\s*/g, '');
+          xml = xml.replace(/<uses-permission[^>]*android:name="android\.permission\.BLUETOOTH_ADMIN"[^>]*\/>\s*/g, '');
+
+          if (!xml.includes('android.permission.BLUETOOTH"')) {
+            xml = xml.replace(/<manifest\b[\s\S]*?>/, (m) => m + '\n    ' + perms);
           }
-          fs.writeFileSync(manifestPath, xml, "utf8");
-          console.log("--- AndroidManifest.xml ---");
+          fs.writeFileSync(manifestPath, xml, 'utf8');
+          console.log('--- AndroidManifest.xml ---');
           console.log(xml);
-          '
+          EOF
+          node prepare_android.js
 
       - name: Build Debug APK
         run: |
