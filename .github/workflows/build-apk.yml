@@ -1,0 +1,64 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Add Android platform and sync
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Add BLE permissions to AndroidManifest.xml
+        run: |
+          node -e '
+          const fs = require("fs");
+          const p = "android/app/src/main/AndroidManifest.xml";
+          let xml = fs.readFileSync(p, "utf8");
+          const perms = [
+            "<uses-permission android:name=\"android:permission.BLUETOOTH_SCAN\" android:usesPermissionFlags=\"neverForLocation\" />",
+            "<uses-permission android:name=\"android:permission.BLUETOOTH_CONNECT\" />",
+            "<uses-permission android:name=\"android:permission.ACCESS_FINE_LOCATION\" android:maxSdkVersion=\"30\" />",
+            "<uses-permission android:name=\"android:permission.ACCESS_COARSE_LOCATION\" android:maxSdkVersion=\"30\" />",
+            "<uses-feature android:name=\"android:hardware.bluetooth_le\" android:required=\"true\" />"
+          ].join("\n    ");
+          if (!xml.includes("BLUETOOTH_SCAN")) {
+            xml = xml.replace("<manifest ", "<manifest ").replace(">", ">\n    " + perms);
+          }
+          fs.writeFileSync(p, xml, "utf8");
+          '
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: glove-control-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
