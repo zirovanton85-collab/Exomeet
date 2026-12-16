@@ -214,10 +214,7 @@ async function connectBLE() {
   if (BleClient && window.Capacitor?.isNativePlatform?.()) {
     try {
       logMsg('Инициализация Bluetooth LE...');
-      await BleClient.initialize();
-      if (typeof BleClient.requestPermissions === 'function') {
-        await BleClient.requestPermissions();
-      }
+      await BleClient.initialize({ androidNeverForLocation: true });
 
       const device = await BleClient.requestDevice({
         services: [SERVICE_UUID],
