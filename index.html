@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Управление реабилитационной перчаткой</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Arial, sans-serif; }
+    body { margin: 0; padding: 14px; background: var(--bg); color: #0f172a; }
+    .container { max-width: 900px; margin: 0 auto; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    h2 { font-size: 16px; margin: 0 0 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input, select, textarea { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    textarea { width: 100%; min-height: 70px; resize: vertical; }
+    button { border: none; border-radius: 8px; padding: 9px 14px; font-size: 14px; font-weight: 600; color: #fff; cursor: pointer; user-select: none; touch-action: manipulation; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-blue { background: var(--primary); }
+    .btn-green { background: var(--ok); }
+    .btn-amber { background: var(--warn); }
+    .btn-red { background: var(--danger); }
+    .btn-gray { background: var(--muted); }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #e2e8f0; color: #1e293b; }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .motors-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+    .motor-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: #f8fafc; }
+    .lim { display: inline-block; font-size: 12px; padding: 3px 7px; border-radius: 6px; margin-top: 6px; font-weight: 600; }
+    .lim.on { background: #dcfce7; color: #166534; }
+    .lim.off { background: #fee2e2; color: #991b1b; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    th, td { border: 1px solid var(--border); padding: 7px 8px; text-align: left; vertical-align: top; }
+    th { background: #f1f5f9; }
+    .log { background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 10px; height: 130px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 12px; }
+    .step-item { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #f8fafc; border: 1px solid var(--border); padding: 8px; border-radius: 8px; margin-bottom: 8px; }
+    .prog-chip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #f8fafc; margin-bottom: 8px; }
+    .hint { font-size: 12px; color: var(--muted); }
+    .review-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px; padding: 12px; margin-top: 12px; }
+    .session-panel { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- 1. ПОДКЛЮЧЕНИЕ И СЕССИЯ ПАЦИЕНТА -->
+  <div class="card">
+    <div class="row" style="justify-content: space-between;">
+      <h1>Реабилитационная перчатка</h1>
+      <span id="ble-status" class="badge">BLE: отключено</span>
+    </div>
+    <div class="row" style="margin-top: 8px;">
+      <button id="btn-connect" class="btn-blue">Подключить по Bluetooth</button>
+      <button id="btn-disconnect" class="btn-gray" disabled>Отключить</button>
+      <span id="device-status" class="hint">Плата: не подключена</span>
+    </div>
+
+    <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;">
+    <h2>Сессия пациента</h2>
+
+    <!-- ЭТАП 1: ВВОД НОМЕРА ПАЦИЕНТА -->
+    <div id="stage-start">
+      <div class="row">
+        <label>Номер пациента:
+          <input id="patient-id" type="text" placeholder="Например: PAT-014" />
+        </label>
+        <button id="btn-begin-session" class="btn-green">Начать сессию</button>
+      </div>
+    </div>
+
+    <!-- ЭТАП 2: РАБОТА В СЕССИИ -->
+    <div id="stage-active" class="session-panel" style="display:none;">
+      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+        <span class="badge ok">Пациент: <span id="active-patient-label"></span></span>
+        <span id="calib-badge" class="badge">Калибровка: при первом старте</span>
+      </div>
+
+      <div class="row" style="margin-bottom: 10px;">
+        <label>Программа:
+          <select id="session-program-select"></select>
+        </label>
+        <label>Циклов (1 цикл = 10 повт.):
+          <input id="session-cycles-target" type="number" min="1" max="100" value="2" style="width: 80px;" />
+        </label>
+      </div>
+
+      <div id="session-progress-summary" class="hint" style="margin-bottom: 10px;">
+        Выполнено в сессии: пока нет запусков
+      </div>
+
+      <div class="row">
+        <button id="btn-run-session-prog" class="btn-green">Старт</button>
+        <button id="btn-stop-session-prog" class="btn-gray" onclick="stopSessionRun()">Стоп</button>
+        <button id="btn-request-finish" class="btn-amber">Завершить сессию</button>
+      </div>
+    </div>
+
+    <!-- ЭТАП 3: ОТЗЫВ ПОСЛЕ НАЖАТИЯ «ЗАВЕРШИТЬ СЕССИЮ» -->
+    <div id="stage-review" class="review-box" style="display:none;">
+      <div style="font-weight: 700; margin-bottom: 6px;">
+        Оставьте отзыв по итогам сессии (без персональных данных):
+      </div>
+      <textarea id="doctor-comment" placeholder="Комментарий врача о работе перчатки и переносимости..."></textarea>
+      <div class="row" style="margin-top: 8px;">
+        <button id="btn-confirm-finish" class="btn-blue">Завершить сессию и записать в таблицу</button>
+        <button id="btn-cancel-finish" class="btn-gray">Назад</button>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top: 12px;">
+      <button id="btn-export-csv" class="btn-gray">Скачать CSV</button>
+      <button id="btn-clear-log" class="btn-gray">Очистить лог</button>
+    </div>
+  </div>
+
+  <!-- 2. ТЕСТОВЫЕ КНОПКИ И РУЧНОЕ УПРАВЛЕНИЕ -->
+  <div class="card">
+    <h2>Тестовые кнопки и ручное управление</h2>
+    <div class="row" style="margin-bottom: 12px;">
+      <button class="btn-red" onclick="sendCmd({cmd:'reset'})">Сброс (Reset)</button>
+      <button class="btn-amber" onclick="sendCmd({cmd:'calibrate'})">Калибровка</button>
+      <button class="btn-green" onclick="sendCmd({cmd:'start', calibrateFirst:true, repsPerCycle:10})">Запуск</button>
+      <button class="btn-gray" onclick="sendCmd({cmd:'stop'})">Стоп</button>
+      <button class="btn-blue" onclick="sendCmd({cmd:'toggle_program'})">Сменить программу (1/2)</button>
+    </div>
+    <div id="manual-grid" class="motors-grid"></div>
+  </div>
+
+  <!-- 3. КОНСТРУКТОР И СПИСОК СВОИХ ПРОГРАММ -->
+  <div class="card">
+    <h2>Свои программы движения (% сжатия / разжатия)</h2>
+
+    <div class="row" style="margin-bottom: 10px;">
+      <label>Название:
+        <input id="custom-prog-name" type="text" placeholder="Например: Плавный хват" />
+      </label>
+      <button id="btn-add-step" class="btn-blue">+ Добавить шаг</button>
+      <button id="btn-save-custom" class="btn-green">Сохранить программу</button>
+      <button id="btn-cancel-edit" class="btn-gray" style="display:none;">Отмена</button>
+    </div>
+
+    <div id="steps-list"></div>
+
+    <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;">
+    <h2>Сохранённые программы</h2>
+    <div id="saved-programs-list"></div>
+  </div>
+
+  <!-- 4. ТАБЛИЦА СТАТИСТИКИ И ЛОГ -->
+  <div class="card">
+    <h2>Таблица сессий</h2>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Время</th>
+            <th>Пациент</th>
+            <th>Циклы по программам (1 цикл = 10 повт.)</th>
+            <th>Отзыв</th>
+            <th>Сервер</th>
+          </tr>
+        </thead>
+        <tbody id="stats-tbody"></tbody>
+      </table>
+    </div>
+    <h2 style="margin-top: 14px;">Журнал событий</h2>
+    <div id="log" class="log"></div>
+  </div>
+
+</div>
+
+<script>
+const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+const TX_UUID      = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+const RX_UUID      = 'beb5483e-36e1-4688-b7f5-ea07361b26a9';
+const REPS_PER_CYCLE = 10;
+
+let bleDevice = null;
+let rxChar = null;
+
+let sessions = JSON.parse(localStorage.getItem('glove_sessions_v3') || '[]');
+let customPrograms = JSON.parse(localStorage.getItem('glove_custom_programs_v1') || '[]');
+let editingProgramId = null;
+
+let sessionActive = false;
+let currentPatientId = '';
+let hasCalibratedInSession = false;
+let cyclesByProgram = {};
+let currentRunningProgName = null;
+let currentRunningTargetCycles = 0;
+let currentRunningDoneCycles = 0;
+let currentRunningRepsBuffer = 0;
+
+function logMsg(msg) {
+  const el = document.getElementById('log');
+  const time = new Date().toLocaleTimeString();
+  el.innerHTML += `[${time}] ${msg}<br>`;
+  el.scrollTop = el.scrollHeight;
+}
+
+async function connectBLE() {
+  const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
+
+  if (BleClient && window.Capacitor?.isNativePlatform?.()) {
+    try {
+      logMsg('Инициализация Bluetooth LE...');
+      await BleClient.initialize();
+
+      const device = await BleClient.requestDevice({
+        services: [SERVICE_UUID],
+        optionalServices: [SERVICE_UUID]
+      });
+
+      await BleClient.connect(device.deviceId, () => {
+        bleDevice = null;
+        rxChar = null;
+        document.getElementById('ble-status').textContent = 'BLE: отключено';
+        document.getElementById('ble-status').classList.remove('ok');
+        document.getElementById('btn-disconnect').disabled = true;
+        logMsg('Соединение с ESP32 разорвано.');
+      });
+
+      bleDevice = { id: device.deviceId, name: device.name, isNativeBle: true };
+
+      await BleClient.startNotifications(
+        device.deviceId,
+        SERVICE_UUID,
+        TX_UUID,
+        (value) => {
+          const text = new TextDecoder().decode(value);
+          handleTelemetry(text);
+        }
+      );
+
+      document.getElementById('ble-status').textContent = 'BLE: подключено';
+      document.getElementById('ble-status').classList.add('ok');
+      document.getElementById('btn-disconnect').disabled = false;
+      logMsg('Подключено к ' + (device.name || 'ESP32'));
+    } catch (err) {
+      logMsg('Ошибка BLE: ' + (err.message || JSON.stringify(err)));
+    }
+    return;
+  }
+
+  if (!navigator.bluetooth) {
+    alert('Web Bluetooth не поддерживается в этом браузере. Используйте Chrome/Edge на Android/ПК или сборку Capacitor.');
+    return;
+  }
+  try {
+    logMsg('Поиск устройства ESP32...');
+    bleDevice = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: [SERVICE_UUID]
+    });
+    bleDevice.addEventListener('gattserverdisconnected', () => {
+      bleDevice = null;
+      rxChar = null;
+      document.getElementById('ble-status').textContent = 'BLE: отключено';
+      document.getElementById('ble-status').classList.remove('ok');
+      document.getElementById('btn-disconnect').disabled = true;
+      logMsg('Соединение с ESP32 разорвано.');
+    });
+
+    const server = await bleDevice.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE_UUID);
+    const txChar = await service.getCharacteristic(TX_UUID);
+    rxChar = await service.getCharacteristic(RX_UUID);
+
+    await txChar.startNotifications();
+    txChar.addEventListener('characteristicvaluechanged', (event) => {
+      const text = new TextDecoder().decode(event.target.value);
+      handleTelemetry(text);
+    });
+
+    document.getElementById('ble-status').textContent = 'BLE: подключено';
+    document.getElementById('ble-status').classList.add('ok');
+    document.getElementById('btn-disconnect').disabled = false;
+    logMsg('Подключено к ' + (bleDevice.name || 'ESP32'));
+  } catch (err) {
+    logMsg('Ошибка BLE: ' + err.message);
+  }
+}
+
+async function disconnectBLE() {
+  const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
+  if (bleDevice?.isNativeBle && BleClient) {
+    await BleClient.disconnect({ deviceId: bleDevice.id });
+    bleDevice = null;
+    document.getElementById('ble-status').textContent = 'BLE: отключено';
+    document.getElementById('ble-status').classList.remove('ok');
+    document.getElementById('btn-disconnect').disabled = true;
+    return;
+  }
+  if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+    bleDevice.gatt.disconnect();
+  }
+}
+
+async function sendCmd(payload) {
+  const jsonStr = JSON.stringify(payload);
+  logMsg('→ ' + jsonStr);
+
+  const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
+  if (bleDevice?.isNativeBle && BleClient) {
+    const bytes = new TextEncoder().encode(jsonStr);
+    const dataView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    await BleClient.write({
+      deviceId: bleDevice.id,
+      service: SERVICE_UUID,
+      characteristic: RX_UUID,
+      value: dataView
+    });
+    return;
+  }
+
+  if (!rxChar) {
+    logMsg('Нет активного BLE-подключения.');
+    return;
+  }
+  const encoded = new TextEncoder().encode(jsonStr);
+  await rxChar.writeValue(encoded);
+}
+
+function addCompletedCyclesToCurrentProgram(deltaCycles) {
+  if (!sessionActive || !currentRunningProgName || deltaCycles <= 0) return;
+  cyclesByProgram[currentRunningProgName] = (cyclesByProgram[currentRunningProgName] || 0) + deltaCycles;
+  currentRunningDoneCycles += deltaCycles;
+  renderSessionSummary();
+}
+
+function handleTelemetry(raw) {
+  try {
+    const data = JSON.parse(raw);
+    if (data.status) {
+      document.getElementById('device-status').textContent = 'Плата: ' + data.status;
+    }
+    if (Array.isArray(data.limits)) {
+      renderLimits(data.limits);
+    }
+    if (typeof data.repDone === 'number' && data.repDone > 0) {
+      currentRunningRepsBuffer += data.repDone;
+      const completedNow = Math.floor(currentRunningRepsBuffer / REPS_PER_CYCLE);
+      if (completedNow > 0) {
+        currentRunningRepsBuffer %= REPS_PER_CYCLE;
+        addCompletedCyclesToCurrentProgram(completedNow);
+      }
+    }
+    if (typeof data.cycleDone === 'number' && data.cycleDone > 0) {
+      addCompletedCyclesToCurrentProgram(data.cycleDone);
+    }
+    if (data.log) {
+      logMsg('ESP32: ' + data.log);
+    }
+  } catch (e) {
+    logMsg('Пакет: ' + raw);
+  }
+}
+
+function buildManualControls() {
+  const grid = document.getElementById('manual-grid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const box = document.createElement('div');
+    box.className = 'motor-card';
+    box.innerHTML = `
+      <div><strong>Привод #${i + 1}</strong></div>
+      <div style="margin-top:8px;">
+        <button class="btn-blue" data-m="${i}" data-act="motor_back">◀ Назад</button>
+        <button class="btn-green" data-m="${i}" data-act="motor_fwd">Вперёд ▶</button>
+        <button class="btn-gray" data-m="${i}" data-act="motor_stop">Стоп</button>
+      </div>
+      <div>
+        <span id="lim1-${i}" class="lim off">Ближний: 0</span>
+        <span id="lim2-${i}" class="lim off">Дальний: 0</span>
+      </div>
+    `;
+    grid.appendChild(box);
+  }
+
+  grid.querySelectorAll('button[data-act]').forEach(btn => {
+    const motor = parseInt(btn.dataset.m, 10);
+    const act = btn.dataset.act;
+    const onPress = (e) => { if (e) e.preventDefault(); sendCmd({ cmd: act, motor }); };
+    const onRelease = () => { if (act !== 'motor_stop') sendCmd({ cmd: 'motor_stop', motor }); };
+
+    btn.addEventListener('mousedown', onPress);
+    btn.addEventListener('touchstart', onPress, { passive: false });
+    btn.addEventListener('mouseup', onRelease);
+    btn.addEventListener('mouseleave', onRelease);
+    btn.addEventListener('touchend', onRelease);
+    btn.addEventListener('touchcancel', onRelease);
+  });
+}
+
+function renderLimits(limits) {
+  limits.forEach((pair, i) => {
+    const l1 = document.getElementById(`lim1-${i}`);
+    const l2 = document.getElementById(`lim2-${i}`);
+    if (l1) {
+      l1.textContent = 'Ближний: ' + (pair[0] ? '1' : '0');
+      l1.className = 'lim ' + (pair[0] ? 'on' : 'off');
+    }
+    if (l2) {
+      l2.textContent = 'Дальний: ' + (pair[1] ? '1' : '0');
+      l2.className = 'lim ' + (pair[1] ? 'on' : 'off');
+    }
+  });
+}
+
+function addStepRow(step = { motor: -1, action: 'compress', percent: 50, pauseMs: 300 }) {
+  const container = document.getElementById('steps-list');
+  const div = document.createElement('div');
+  div.className = 'step-item';
+  div.innerHTML = `
+    <select class="s-motor">
+      <option value="-1" ${step.motor === -1 ? 'selected' : ''}>Все приводы</option>
+      <option value="0" ${step.motor === 0 ? 'selected' : ''}>Привод #1</option>
+      <option value="1" ${step.motor === 1 ? 'selected' : ''}>Привод #2</option>
+      <option value="2" ${step.motor === 2 ? 'selected' : ''}>Привод #3</option>
+      <option value="3" ${step.motor === 3 ? 'selected' : ''}>Привод #4</option>
+    </select>
+    <select class="s-action">
+      <option value="compress" ${step.action === 'compress' ? 'selected' : ''}>Сжатие</option>
+      <option value="release" ${step.action === 'release' ? 'selected' : ''}>Разжатие</option>
+    </select>
+    <label>Уровень (%):
+      <input type="number" class="s-pct" value="${step.percent}" min="0" max="100" style="width:72px;" />%
+    </label>
+    <label>Пауза (мс):
+      <input type="number" class="s-pause" value="${step.pauseMs}" min="0" max="10000" style="width:82px;" />
+    </label>
+    <button class="btn-red" onclick="this.parentElement.remove()">✕</button>
+  `;
+  container.appendChild(div);
+}
+
+function collectStepsFromUI() {
+  return Array.from(document.querySelectorAll('#steps-list .step-item')).map(row => {
+    const rawPct = parseInt(row.querySelector('.s-pct').value || '0', 10);
+    return {
+      motor: parseInt(row.querySelector('.s-motor').value, 10),
+      action: row.querySelector('.s-action').value,
+      percent: Math.max(0, Math.min(100, rawPct)),
+      pauseMs: Math.max(0, parseInt(row.querySelector('.s-pause').value || '0', 10))
+    };
+  });
+}
+
+function resetProgramEditor() {
+  editingProgramId = null;
+  document.getElementById('custom-prog-name').value = '';
+  document.getElementById('btn-save-custom').textContent = 'Сохранить программу';
+  document.getElementById('btn-cancel-edit').style.display = 'none';
+  document.getElementById('steps-list').innerHTML = '';
+  addStepRow({ motor: -1, action: 'compress', percent: 80, pauseMs: 300 });
+  addStepRow({ motor: -1, action: 'release', percent: 100, pauseMs: 300 });
+}
+
+function saveCustomProgram() {
+  const name = document.getElementById('custom-prog-name').value.trim();
+  const steps = collectStepsFromUI();
+  if (!name) { alert('Введите название программы.'); return; }
+  if (steps.length === 0) { alert('Добавьте хотя бы один шаг.'); return; }
+
+  let savedId;
+  if (editingProgramId) {
+    customPrograms = customPrograms.map(p => p.id === editingProgramId ? { ...p, name, steps } : p);
+    savedId = editingProgramId;
+  } else {
+    savedId = 'custom_' + Date.now();
+    customPrograms.push({ id: savedId, name, steps });
+  }
+
+  localStorage.setItem('glove_custom_programs_v1', JSON.stringify(customPrograms));
+  renderSavedPrograms();
+  refreshProgramSelect('custom:' + savedId);
+  resetProgramEditor();
+}
+
+function editCustomProgram(id) {
+  const prog = customPrograms.find(p => p.id === id);
+  if (!prog) return;
+  editingProgramId = id;
+  document.getElementById('custom-prog-name').value = prog.name;
+  document.getElementById('btn-save-custom').textContent = 'Сохранить изменения';
+  document.getElementById('btn-cancel-edit').style.display = 'inline-block';
+  document.getElementById('steps-list').innerHTML = '';
+  prog.steps.forEach(s => addStepRow(s));
+}
+
+function deleteCustomProgram(id) {
+  const prog = customPrograms.find(p => p.id === id);
+  if (!prog) return;
+  if (!confirm(`Удалить программу "${prog.name}"?`)) return;
+  customPrograms = customPrograms.filter(p => p.id !== id);
+  localStorage.setItem('glove_custom_programs_v1', JSON.stringify(customPrograms));
+  renderSavedPrograms();
+  refreshProgramSelect('builtin:1');
+}
+
+function renderSavedPrograms() {
+  const list = document.getElementById('saved-programs-list');
+  if (customPrograms.length === 0) {
+    list.innerHTML = '<div class="hint">Сохранённых программ пока нет.</div>';
+    return;
+  }
+  list.innerHTML = '';
+  customPrograms.forEach(p => {
+    const desc = p.steps.map(s => {
+      const mText = s.motor === -1 ? 'Все' : `#${s.motor + 1}`;
+      const aText = s.action === 'compress' ? 'сжатие' : 'разжатие';
+      return `${mText}: ${aText} ${s.percent}% (пауза ${s.pauseMs} мс)`;
+    }).join(' → ');
+
+    const div = document.createElement('div');
+    div.className = 'prog-chip';
+    div.innerHTML = `
+      <div>
+        <strong>${escapeHtml(p.name)}</strong>
+        <div class="hint">${escapeHtml(desc)}</div>
+      </div>
+      <div class="row">
+        <button class="btn-amber" onclick="editCustomProgram('${p.id}')">Редактировать</button>
+        <button class="btn-red" onclick="deleteCustomProgram('${p.id}')">Удалить</button>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function refreshProgramSelect(selectedValue = null) {
+  const sel = document.getElementById('session-program-select');
+  const prev = selectedValue || sel.value || 'builtin:1';
+  sel.innerHTML = `
+    <option value="builtin:1">Программа 1</option>
+    <option value="builtin:2">Программа 2</option>
+  `;
+  customPrograms.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = 'custom:' + p.id;
+    opt.textContent = p.name;
+    sel.appendChild(opt);
+  });
+  if (Array.from(sel.options).some(o => o.value === prev)) {
+    sel.value = prev;
+  }
+}
+
+function formatCyclesBreakdown(mapObj) {
+  const entries = Object.entries(mapObj || {}).filter(([, c]) => c > 0);
+  if (entries.length === 0) return '0 циклов';
+  return entries
+    .map(([name, c]) => `${name}: ${c} цикл. (${c * REPS_PER_CYCLE} повт.)`)
+    .join('; ');
+}
+
+function renderSessionSummary() {
+  const summaryEl = document.getElementById('session-progress-summary');
+  const parts = [];
+  if (currentRunningProgName) {
+    parts.push(`Сейчас: ${currentRunningProgName} (${currentRunningDoneCycles}/${currentRunningTargetCycles} цикл.)`);
+  }
+  parts.push(`Итого в сессии: ${formatCyclesBreakdown(cyclesByProgram)}`);
+  summaryEl.textContent = parts.join(' | ');
+}
+
+function updateCalibBadge() {
+  const badge = document.getElementById('calib-badge');
+  if (!hasCalibratedInSession) {
+    badge.textContent = 'Калибровка: при первом старте';
+    badge.className = 'badge';
+  } else {
+    badge.textContent = 'Калибровка: выполнена';
+    badge.className = 'badge ok';
+  }
+}
+
+function beginSession() {
+  const pid = document.getElementById('patient-id').value.trim();
+  if (!pid) { alert('Впишите номер пациента.'); return; }
+
+  sessionActive = true;
+  currentPatientId = pid;
+  hasCalibratedInSession = false;
+  cyclesByProgram = {};
+  currentRunningProgName = null;
+  currentRunningTargetCycles = 0;
+  currentRunningDoneCycles = 0;
+  currentRunningRepsBuffer = 0;
+
+  document.getElementById('active-patient-label').textContent = pid;
+  document.getElementById('doctor-comment').value = '';
+  document.getElementById('stage-start').style.display = 'none';
+  document.getElementById('stage-review').style.display = 'none';
+  document.getElementById('stage-active').style.display = 'block';
+  refreshProgramSelect();
+  updateCalibBadge();
+  renderSessionSummary();
+  logMsg(`Начата сессия: ${pid}`);
+}
+
+function runSessionProgram() {
+  if (!sessionActive) return;
+
+  const selVal = document.getElementById('session-program-select').value;
+  const cycles = Math.max(1, parseInt(document.getElementById('session-cycles-target').value || '1', 10));
+  const totalRepetitions = cycles * REPS_PER_CYCLE;
+  const progName = document.getElementById('session-program-select').selectedOptions[0].textContent;
+
+  const shouldCalibrate = !hasCalibratedInSession;
+  hasCalibratedInSession = true;
+  updateCalibBadge();
+
+  currentRunningProgName = progName;
+  currentRunningTargetCycles = cycles;
+  currentRunningDoneCycles = 0;
+  currentRunningRepsBuffer = 0;
+  renderSessionSummary();
+
+  if (selVal.startsWith('custom:')) {
+    const prog = customPrograms.find(p => p.id === selVal.slice(7));
+    if (!prog) return;
+    sendCmd({
+      cmd: 'run_custom',
+      calibrateFirst: shouldCalibrate,
+      cycles,
+      repsPerCycle: REPS_PER_CYCLE,
+      totalRepetitions,
+      program: { id: prog.id, name: prog.name, steps: prog.steps }
+    });
+  } else {
+    sendCmd({
+      cmd: 'start',
+      programId: parseInt(selVal.slice(8), 10),
+      calibrateFirst: shouldCalibrate,
+      cycles,
+      repsPerCycle: REPS_PER_CYCLE,
+      totalRepetitions
+    });
+  }
+}
+
+function stopSessionRun() {
+  sendCmd({ cmd: 'stop' });
+}
+
+function requestFinishSession() {
+  sendCmd({ cmd: 'stop' });
+  document.getElementById('stage-review').style.display = 'block';
+  document.getElementById('doctor-comment').focus();
+}
+
+function cancelFinishSession() {
+  document.getElementById('stage-review').style.display = 'none';
+}
+
+function confirmFinishSession() {
+  const comment = document.getElementById('doctor-comment').value.trim();
+
+  sessions.unshift({
+    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+    timestamp: new Date().toLocaleString(),
+    patientId: currentPatientId,
+    cyclesByProgram: { ...cyclesByProgram },
+    comment,
+    synced: false
+  });
+
+  localStorage.setItem('glove_sessions_v3', JSON.stringify(sessions));
+  renderSessions();
+  logMsg(`Сессия ${currentPatientId} сохранена.`);
+
+  sessionActive = false;
+  currentPatientId = '';
+  hasCalibratedInSession = false;
+  cyclesByProgram = {};
+  currentRunningProgName = null;
+  document.getElementById('patient-id').value = '';
+  document.getElementById('doctor-comment').value = '';
+  document.getElementById('stage-review').style.display = 'none';
+  document.getElementById('stage-active').style.display = 'none';
+  document.getElementById('stage-start').style.display = 'block';
+}
+
+function renderSessions() {
+  const tbody = document.getElementById('stats-tbody');
+  tbody.innerHTML = '';
+  sessions.forEach(s => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${escapeHtml(s.timestamp)}</td>
+      <td>${escapeHtml(s.patientId)}</td>
+      <td>${escapeHtml(formatCyclesBreakdown(s.cyclesByProgram))}</td>
+      <td>${escapeHtml(s.comment)}</td>
+      <td>${s.synced ? 'Отправлено' : 'Локально'}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function exportCSV() {
+  const headers = ['timestamp', 'patientId', 'cyclesByProgram', 'comment', 'synced'];
+  const rows = sessions.map(s => {
+    const full = { ...s, cyclesByProgram: formatCyclesBreakdown(s.cyclesByProgram) };
+    return headers.map(h => `"${String(full[h] ?? '').replace(/"/g, '""')}"`).join(',');
+  });
+  const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `glove_stats_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+document.getElementById('btn-connect').addEventListener('click', connectBLE);
+document.getElementById('btn-disconnect').addEventListener('click', disconnectBLE);
+document.getElementById('btn-begin-session').addEventListener('click', beginSession);
+document.getElementById('btn-run-session-prog').addEventListener('click', runSessionProgram);
+document.getElementById('btn-request-finish').addEventListener('click', requestFinishSession);
+document.getElementById('btn-cancel-finish').addEventListener('click', cancelFinishSession);
+document.getElementById('btn-confirm-finish').addEventListener('click', confirmFinishSession);
+document.getElementById('btn-add-step').addEventListener('click', () => addStepRow());
+document.getElementById('btn-save-custom').addEventListener('click', saveCustomProgram);
+document.getElementById('btn-cancel-edit').addEventListener('click', resetProgramEditor);
+document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+document.getElementById('btn-clear-log').addEventListener('click', () => { document.getElementById('log').innerHTML = ''; });
+
+buildManualControls();
+refreshProgramSelect();
+renderSavedPrograms();
+resetProgramEditor();
+renderSessions();
+</script>
+</body>
+</html>
