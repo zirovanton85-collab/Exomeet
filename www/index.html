@@ -47,6 +47,8 @@
     .hint { font-size: 12px; color: var(--muted); }
     .review-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px; padding: 12px; margin-top: 12px; }
     .session-panel { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .log-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; margin-bottom: 8px; }
+    .log-header h2 { margin: 0; }
   </style>
 </head>
 <body>
@@ -115,11 +117,6 @@
         <button id="btn-cancel-finish" class="btn-gray">Назад</button>
       </div>
     </div>
-
-    <div class="row" style="margin-top: 12px;">
-      <button id="btn-export-csv" class="btn-gray">Скачать CSV</button>
-      <button id="btn-clear-log" class="btn-gray">Очистить лог</button>
-    </div>
   </div>
 
   <!-- 2. ТЕСТОВЫЕ КНОПКИ И РУЧНОЕ УПРАВЛЕНИЕ -->
@@ -172,7 +169,11 @@
         <tbody id="stats-tbody"></tbody>
       </table>
     </div>
-    <h2 style="margin-top: 14px;">Журнал событий</h2>
+
+    <div class="log-header">
+      <h2>Журнал событий</h2>
+      <button id="btn-clear-log" class="btn-gray">Очистить лог</button>
+    </div>
     <div id="log" class="log"></div>
   </div>
 
@@ -707,21 +708,6 @@ function renderSessions() {
   });
 }
 
-function exportCSV() {
-  const headers = ['timestamp', 'patientId', 'cyclesByProgram', 'comment', 'synced'];
-  const rows = sessions.map(s => {
-    const full = { ...s, cyclesByProgram: formatCyclesBreakdown(s.cyclesByProgram) };
-    return headers.map(h => `"${String(full[h] ?? '').replace(/"/g, '""')}"`).join(',');
-  });
-  const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `glove_stats_${new Date().toISOString().slice(0,10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 }
@@ -736,7 +722,6 @@ document.getElementById('btn-confirm-finish').addEventListener('click', confirmF
 document.getElementById('btn-add-step').addEventListener('click', () => addStepRow());
 document.getElementById('btn-save-custom').addEventListener('click', saveCustomProgram);
 document.getElementById('btn-cancel-edit').addEventListener('click', resetProgramEditor);
-document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
 document.getElementById('btn-clear-log').addEventListener('click', () => { document.getElementById('log').innerHTML = ''; });
 
 buildManualControls();
