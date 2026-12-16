@@ -24,86 +24,55 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-8.2.1-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            gradle-${{ runner.os }}-8.2.1-
-            gradle-${{ runner.os }}-
-
-      - name: Install Capacitor and BLE plugin
+      - name: Install dependencies
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor-community/bluetooth-le@6 @capacitor/assets
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor-community/bluetooth-le@6
 
-      - name: Add Android platform and generate icons
+      - name: Add Android platform and sync
         run: |
           npx cap add android
-          if [ -f "assets/logo.png" ]; then
-            cat << 'EOF' > capacitor.assets.json
-          {
-            "assets": {
-              "android": {
-                "icon-only": {
-                  "source": "assets/logo.png"
-                },
-                "icon-foreground": {
-                  "source": "assets/logo.png"
-                },
-                "icon-background": {
-                  "color": "#ffffff"
-                },
-                "splash": {
-                  "source": "assets/logo.png",
-                  "color": "#ffffff",
-                  "colorDark": "#ffffff"
+          npx cap sync android
+
+      - name: Apply icon and BLE permissions
+        run: |
+          node -e '
+          const fs = require("fs");
+          const path = require("path");
+
+          if (fs.existsSync("assets/logo.png")) {
+            const resDir = "android/app/src/main/res";
+            for (const entry of fs.readdirSync(resDir)) {
+              if (entry.startsWith("mipmap-")) {
+                const dir = path.join(resDir, entry);
+                for (const target of ["ic_launcher_foreground.png", "ic_launcher.png", "ic_launcher_round.png"]) {
+                  if (fs.existsSync(path.join(dir, target))) {
+                    fs.copyFileSync("assets/logo.png", path.join(dir, target));
+                  }
                 }
               }
             }
           }
-          EOF
-            npx capacitor-assets generate --android
-          fi
-          npx cap sync android
 
-      - name: Add BLE permissions to AndroidManifest.xml
-        run: |
-          cat << 'EOF' > add_perms.js
-          const fs = require('fs');
-          const p = 'android/app/src/main/AndroidManifest.xml';
-          let xml = fs.readFileSync(p, 'utf8');
+          const manifestPath = "android/app/src/main/AndroidManifest.xml";
+          let xml = fs.readFileSync(manifestPath, "utf8");
           const perms = [
-            '<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />',
-            '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />',
-            '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />',
-            '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="30" />',
-            '<uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />'
-          ].join('\n    ');
-          if (!xml.includes('ACCESS_FINE_LOCATION')) {
-            xml = xml.replace(/<manifest\b[\s\S]*?>/, (m) => m + '\n    ' + perms);
-          }
-          fs.writeFileSync(p, xml, 'utf8');
-          console.log('Updated AndroidManifest.xml successfully');
-          EOF
-          node add_perms.js
+            "<uses-permission android:name=\"android.permission.BLUETOOTH\" android:maxSdkVersion=\"30\" />",
+            "<uses-permission android:name=\"android.permission.BLUETOOTH_ADMIN\" android:maxSdkVersion=\"30\" />",
+            "<uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" />",
+            "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" />",
+            "<uses-permission android:name=\"android.permission.BLUETOOTH_SCAN\" android:usesPermissionFlags=\"neverForLocation\" />",
+            "<uses-permission android:name=\"android.permission.BLUETOOTH_CONNECT\" />",
+            "<uses-feature android:name=\"android.hardware.bluetooth_le\" android:required=\"true\" />"
+          ].join("\n    ");
 
-      - name: Pre-download Gradle distribution with retries
-        run: |
-          GRADLE_ZIP="gradle-8.2.1-all.zip"
-          GRADLE_URL="https://services.gradle.org/distributions/${GRADLE_ZIP}"
-          TARGET_DIR="$HOME/.gradle/wrapper/dists/gradle-8.2.1-all"
-          mkdir -p "$TARGET_DIR"
-          curl -fL --retry 5 --retry-delay 3 --connect-timeout 20 -o "/tmp/${GRADLE_ZIP}" "${GRADLE_URL}"
-          HASH_DIR=$(find "$TARGET_DIR" -maxdepth 1 -mindepth 1 -type d | head -n 1 || true)
-          if [ -z "$HASH_DIR" ]; then
-            HASH_DIR="$TARGET_DIR/dist-cache"
-            mkdir -p "$HASH_DIR"
-          fi
-          cp "/tmp/${GRADLE_ZIP}" "$HASH_DIR/${GRADLE_ZIP}"
+          if (!xml.includes("android.permission.ACCESS_FINE_LOCATION")) {
+            xml = xml.replace(/<manifest\b[\s\S]*?>/, (m) => m + "\n    " + perms);
+          }
+          fs.writeFileSync(manifestPath, xml, "utf8");
+          console.log("--- AndroidManifest.xml ---");
+          console.log(xml);
+          '
 
       - name: Build Debug APK
         run: |
