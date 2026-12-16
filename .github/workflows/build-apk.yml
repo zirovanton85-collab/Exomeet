@@ -34,7 +34,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Apply full-bleed icon and BLE permissions
+      - name: Apply balanced icon and BLE permissions
         run: |
           cat << 'EOF' > prepare_android.js
           const fs = require('fs');
@@ -42,17 +42,17 @@ jobs:
           const { execSync } = require('child_process');
 
           const logoSrc = 'assets/logo.png';
-          const fullBleedLogo = '/tmp/logo_fullbleed.png';
+          const balancedIcon = '/tmp/logo_balanced.png';
 
           if (fs.existsSync(logoSrc)) {
             let iconReady = logoSrc;
             try {
               execSync(
-                `python3 -c "from PIL import Image; im = Image.open('${logoSrc}').convert('RGBA'); w, h = im.size; s = min(w, h); im = im.crop(((w-s)//2, (h-s)//2, (w+s)//2, (h+s)//2)).resize((1024, 1024), Image.Resampling.LANCZOS); im.save('${fullBleedLogo}')"`,
+                `python3 -c "from PIL import Image; src = Image.open('${logoSrc}').convert('RGBA'); canvas = Image.new('RGBA', (1024, 1024), (255, 255, 255, 255)); target_w = int(1024 * 0.70); ratio = min(target_w / src.width, target_w / src.height); nw, nh = max(1, int(src.width * ratio)), max(1, int(src.height * ratio)); resized = src.resize((nw, nh), Image.Resampling.LANCZOS); canvas.paste(resized, ((1024 - nw) // 2, (1024 - nh) // 2), resized); canvas.save('${balancedIcon}')"`,
                 { stdio: 'pipe' }
               );
-              iconReady = fullBleedLogo;
-              console.log('Scaled logo to 1024x1024 full-bleed via Python PIL');
+              iconReady = balancedIcon;
+              console.log('Created 70% centered icon on 1024x1024 canvas');
             } catch (_) {
               console.log('PIL not available, copying original assets/logo.png');
             }
@@ -72,7 +72,11 @@ jobs:
 
           const manifestPath = 'android/app/src/main/AndroidManifest.xml';
           let xml = fs.readFileSync(manifestPath, 'utf8');
-          const perms = [
+
+          xml = xml.replace(/<uses-permission[^>]*android:name="android\.permission\.BLUETOOTH"[^>]*\/>\s*/g, '');
+          xml = xml.replace(/<uses-permission[^>]*android:name="android\.permission\.BLUETOOTH_ADMIN"[^>]*\/>\s*/g, '');
+
+          const bleBlock = [
             '<uses-permission android:name="android.permission.BLUETOOTH" />',
             '<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />',
             '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
@@ -82,14 +86,16 @@ jobs:
             '<uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />'
           ].join('\n    ');
 
-          xml = xml.replace(/<uses-permission[^>]*android:name="android\.permission\.BLUETOOTH"[^>]*\/>\s*/g, '');
-          xml = xml.replace(/<uses-permission[^>]*android:name="android\.permission\.BLUETOOTH_ADMIN"[^>]*\/>\s*/g, '');
-
           if (!xml.includes('android.permission.BLUETOOTH"')) {
-            xml = xml.replace(/<manifest\b[\s\S]*?>/, (m) => m + '\n    ' + perms);
+            if (xml.includes('<application')) {
+              xml = xml.replace(/<application\b/, '    ' + bleBlock + '\n\n    <application');
+            } else {
+              xml = xml.replace(/<manifest\b[\s\S]*?>/, (m) => m + '\n    ' + bleBlock);
+            }
           }
+
           fs.writeFileSync(manifestPath, xml, 'utf8');
-          console.log('--- AndroidManifest.xml ---');
+          console.log('--- Final AndroidManifest.xml ---');
           console.log(xml);
           EOF
           node prepare_android.js
