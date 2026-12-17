@@ -37,7 +37,7 @@
     .badge.ok { background: #dcfce7; color: #166534; }
     .hint { font-size: 13px; color: var(--muted); }
 
-    /* Экран подключения и кастомная панелька BLE */
+    /* Экран подключения и авто-сканирование BLE */
     #screen-connect {
       min-height: calc(100vh - 28px);
       display: flex;
@@ -57,12 +57,20 @@
       background: #f8fafc;
       padding: 12px;
     }
+    .ble-header-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
     .ble-list {
       margin-top: 10px;
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 260px;
+      max-height: 280px;
       overflow-y: auto;
     }
     .ble-item {
@@ -208,24 +216,23 @@
 </head>
 <body>
 
-<!-- ЭКРАН 1: СТАРТОВОЕ ПОДКЛЮЧЕНИЕ И СВОЯ ПАНЕЛЬ BLE -->
+<!-- ЭКРАН 1: СТАРТОВОЕ ПОДКЛЮЧЕНИЕ И АВТО-СКАНИРОВАНИЕ BLE -->
 <div id="screen-connect">
   <div class="card connect-card">
     <h1 class="connect-title">Подключитесь к перчатке</h1>
     <p class="hint" style="margin: 0; text-align: center;">
-      Выберите устройство из списка доступных Bluetooth-соединений
+      Устройства обновляются автоматически каждые несколько секунд
     </p>
 
     <div class="ble-panel">
-      <div class="row" style="justify-content: space-between;">
-        <button id="btn-scan" class="btn-blue">Сканировать</button>
-        <button id="btn-stop-scan" class="btn-gray" disabled>Стоп</button>
-        <span id="scan-state" class="hint">Ожидание</span>
+      <div class="ble-header-line">
+        <span style="font-weight: 700; font-size: 14px;">Доступные устройства</span>
+        <span id="scan-state" class="hint">Автопоиск...</span>
       </div>
 
       <div id="ble-devices-list" class="ble-list">
         <div class="hint" style="padding: 8px; text-align: center;">
-          Нажмите «Сканировать», чтобы найти платы перчатки
+          Поиск устройств...
         </div>
       </div>
     </div>
@@ -404,10 +411,14 @@ const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
 const TX_UUID      = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
 const RX_UUID      = 'beb5483e-36e1-4688-b7f5-ea07361b26a9';
 const REPS_PER_CYCLE = 10;
+const SCAN_INTERVAL_MS = 5000;
 
 let bleDevice = null;
 let rxChar = null;
+let bleInitialized = false;
 let isScanning = false;
+let scanLoopTimer = null;
+let isConnectScreenVisible = true;
 let discoveredDevices = new Map();
 let bleCustomNames = JSON.parse(localStorage.getItem('glove_ble_names_v1') || '{}');
 
@@ -428,7 +439,7 @@ function getDisplayDeviceName(deviceId, rawName) {
   if (deviceId && bleCustomNames[deviceId]) {
     return bleCustomNames[deviceId];
   }
-  return rawName || 'ESP32';
+  return rawName || 'BLE-устройство';
 }
 
 function setConnectStatus(text, isError = false) {
@@ -442,6 +453,8 @@ function setScanState(text) {
 }
 
 function showAppScreen(deviceId, rawName) {
+  isConnectScreenVisible = false;
+  stopAutoScanLoop();
   document.getElementById('screen-connect').style.display = 'none';
   document.getElementById('screen-app').style.display = 'block';
   const displayName = getDisplayDeviceName(deviceId, rawName);
@@ -451,11 +464,13 @@ function showAppScreen(deviceId, rawName) {
 }
 
 function showConnectScreen(message = '', isError = false) {
+  isConnectScreenVisible = true;
   document.getElementById('debug-modal').classList.remove('open');
   document.getElementById('screen-app').style.display = 'none';
   document.getElementById('screen-connect').style.display = 'flex';
   document.getElementById('device-status').textContent = 'Плата: не подключена';
   setConnectStatus(message, isError);
+  startAutoScanLoop();
 }
 
 function logMsg(msg) {
@@ -467,11 +482,15 @@ function logMsg(msg) {
 
 function renderDiscoveredDevices() {
   const listEl = document.getElementById('ble-devices-list');
-  const items = Array.from(discoveredDevices.values());
+  const items = Array.from(discoveredDevices.values()).sort((a, b) => {
+    const aGlove = /esp32|glove/i.test((a.localName || a.name || '') + ' ' + (bleCustomNames[a.deviceId] || '')) ? 0 : 1;
+    const bGlove = /esp32|glove/i.test((b.localName || b.name || '') + ' ' + (bleCustomNames[b.deviceId] || '')) ? 0 : 1;
+    if (aGlove !== bGlove) return aGlove - bGlove;
+    return (b.rssi ?? -999) - (a.rssi ?? -999);
+  });
+
   if (items.length === 0) {
-    listEl.innerHTML = `<div class="hint" style="padding: 8px; text-align: center;">${
-      isScanning ? 'Поиск устройств...' : 'Устройства не найдены. Нажмите «Сканировать».'
-    }</div>`;
+    listEl.innerHTML = `<div class="hint" style="padding: 8px; text-align: center;">Поиск устройств...</div>`;
     return;
   }
 
@@ -492,7 +511,7 @@ function renderDiscoveredDevices() {
   });
 }
 
-async function stopBLEScan() {
+async function stopCurrentLEScan() {
   const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
   if (BleClient && isScanning) {
     try {
@@ -500,73 +519,82 @@ async function stopBLEScan() {
     } catch (_) {}
   }
   isScanning = false;
-  document.getElementById('btn-scan').disabled = false;
-  document.getElementById('btn-stop-scan').disabled = true;
-  setScanState('Остановлено');
-  renderDiscoveredDevices();
 }
 
-async function startBLEScan() {
+async function runSingleScanCycle() {
   const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
-  if (!BleClient || !window.Capacitor?.isNativePlatform?.()) {
-    setConnectStatus('Кастомное сканирование доступно в Android-приложении Capacitor.', true);
+  if (!BleClient || !window.Capacitor?.isNativePlatform?.() || !isConnectScreenVisible || bleDevice) {
     return;
   }
 
   try {
-    setConnectStatus('');
-    logMsg('Инициализация Bluetooth LE...');
-    await BleClient.initialize({ androidNeverForLocation: true });
+    if (!bleInitialized) {
+      logMsg('Инициализация Bluetooth LE...');
+      await BleClient.initialize({ androidNeverForLocation: true });
+      bleInitialized = true;
+    }
 
-    discoveredDevices.clear();
+    await stopCurrentLEScan();
     isScanning = true;
-    document.getElementById('btn-scan').disabled = true;
-    document.getElementById('btn-stop-scan').disabled = false;
     setScanState('Сканирование...');
     renderDiscoveredDevices();
 
     await BleClient.requestLEScan(
-      {
-        allowDuplicates: false
-      },
+      { allowDuplicates: false },
       (result) => {
         const id = result.device?.deviceId;
         if (!id) return;
         const name = result.localName || result.device?.name || '';
-        const matchesService = Array.isArray(result.uuids) && result.uuids.some(u => String(u).toLowerCase() === SERVICE_UUID.toLowerCase());
-        if (!name && !matchesService) return;
-
+        const prev = discoveredDevices.get(id);
         discoveredDevices.set(id, {
           deviceId: id,
-          name: result.device?.name || name || 'ESP32',
-          localName: name || result.device?.name || 'ESP32',
-          rssi: result.rssi
+          name: name || prev?.name || id,
+          localName: name || prev?.localName || id,
+          rssi: typeof result.rssi === 'number' ? result.rssi : prev?.rssi
         });
         renderDiscoveredDevices();
       }
     );
 
-    setTimeout(() => {
-      if (isScanning) {
-        stopBLEScan();
+    setTimeout(async () => {
+      await stopCurrentLEScan();
+      if (isConnectScreenVisible && !bleDevice) {
+        setScanState('Ожидание цикла...');
       }
-    }, 10000);
+    }, 3500);
   } catch (err) {
     isScanning = false;
-    document.getElementById('btn-scan').disabled = false;
-    document.getElementById('btn-stop-scan').disabled = true;
-    setScanState('Ошибка');
     const details = err?.message || (typeof err === 'string' ? err : JSON.stringify(err));
-    logMsg('Ошибка сканирования BLE: ' + details);
-    setConnectStatus('Ошибка сканирования: ' + details, true);
+    setScanState('Повтор...');
+    logMsg('Ошибка автосканирования BLE: ' + details);
+    setConnectStatus('Ошибка BLE: ' + details, true);
   }
+}
+
+function startAutoScanLoop() {
+  stopAutoScanLoop();
+  if (!isConnectScreenVisible || bleDevice) return;
+  runSingleScanCycle();
+  scanLoopTimer = setInterval(() => {
+    if (isConnectScreenVisible && !bleDevice) {
+      runSingleScanCycle();
+    }
+  }, SCAN_INTERVAL_MS);
+}
+
+function stopAutoScanLoop() {
+  if (scanLoopTimer) {
+    clearInterval(scanLoopTimer);
+    scanLoopTimer = null;
+  }
+  stopCurrentLEScan();
 }
 
 function handleDisconnected() {
   bleDevice = null;
   rxChar = null;
   logMsg('Соединение с ESP32 разорвано.');
-  showConnectScreen('Соединение разорвано. Подключитесь заново.');
+  showConnectScreen('Соединение разорвано. Идёт автопоиск...');
 }
 
 async function connectToScannedDevice(dev) {
@@ -574,7 +602,7 @@ async function connectToScannedDevice(dev) {
   if (!BleClient || !dev?.deviceId) return;
 
   try {
-    await stopBLEScan();
+    stopAutoScanLoop();
     const displayName = getDisplayDeviceName(dev.deviceId, dev.localName || dev.name);
     setConnectStatus(`Подключение к ${displayName}...`);
     logMsg(`Подключение к ${displayName} (${dev.deviceId})...`);
@@ -609,6 +637,7 @@ async function connectToScannedDevice(dev) {
     const details = err?.message || (typeof err === 'string' ? err : JSON.stringify(err));
     logMsg('Ошибка BLE: ' + details);
     setConnectStatus('Ошибка подключения: ' + details, true);
+    startAutoScanLoop();
   }
 }
 
@@ -1128,8 +1157,6 @@ debugModal.addEventListener('click', (e) => {
   if (e.target === debugModal) debugModal.classList.remove('open');
 });
 
-document.getElementById('btn-scan').addEventListener('click', startBLEScan);
-document.getElementById('btn-stop-scan').addEventListener('click', stopBLEScan);
 document.getElementById('btn-rename-ble').addEventListener('click', renameBluetoothConnection);
 document.getElementById('btn-disconnect').addEventListener('click', disconnectBLE);
 document.getElementById('btn-begin-session').addEventListener('click', beginSession);
@@ -1147,6 +1174,7 @@ refreshProgramSelect();
 renderSavedPrograms();
 resetProgramEditor();
 renderSessions();
+startAutoScanLoop();
 </script>
 </body>
 </html>
