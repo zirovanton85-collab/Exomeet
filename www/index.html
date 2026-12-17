@@ -409,10 +409,12 @@ const RX_UUID      = 'beb5483e-36e1-4688-b7f5-ea07361b26a9';
 const REPS_PER_CYCLE = 10;
 
 let bleDevice = null;
-let rxChar = null;
 let bleInitialized = false;
 let isScanningActive = false;
 let isConnectScreenVisible = true;
+let scanListenerHandle = null;
+let disconnectListenerHandle = null;
+let notifyListenerHandle = null;
 let discoveredDevices = new Map();
 let bleCustomNames = JSON.parse(localStorage.getItem('glove_ble_names_v1') || '{}');
 
@@ -428,6 +430,19 @@ let currentRunningProgName = null;
 let currentRunningTargetCycles = 0;
 let currentRunningDoneCycles = 0;
 let currentRunningRepsBuffer = 0;
+
+function bytesToHex(bytes) {
+  return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(' ');
+}
+
+function hexToText(hexStr) {
+  const clean = String(hexStr || '').replace(/\s+/g, '');
+  const bytes = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(clean.substr(i * 2, 2), 16);
+  }
+  return new TextDecoder().decode(bytes);
+}
 
 function getDisplayDeviceName(deviceId, rawName) {
   if (deviceId && bleCustomNames[deviceId]) {
@@ -515,25 +530,27 @@ function renderDiscoveredDevices() {
 }
 
 async function stopContinuousScan() {
-  const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
-  if (BleClient && isScanningActive) {
-    try {
-      await BleClient.stopLEScan();
-    } catch (_) {}
+  const BluetoothLe = window.Capacitor?.Plugins?.BluetoothLe;
+  if (scanListenerHandle) {
+    try { await scanListenerHandle.remove(); } catch (_) {}
+    scanListenerHandle = null;
+  }
+  if (BluetoothLe && isScanningActive) {
+    try { await BluetoothLe.stopLEScan(); } catch (_) {}
   }
   isScanningActive = false;
 }
 
 async function startContinuousScan() {
-  const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
-  if (!BleClient || !window.Capacitor?.isNativePlatform?.() || !isConnectScreenVisible || bleDevice) {
+  const BluetoothLe = window.Capacitor?.Plugins?.BluetoothLe;
+  if (!BluetoothLe || !window.Capacitor?.isNativePlatform?.() || !isConnectScreenVisible || bleDevice) {
     return;
   }
 
   try {
     if (!bleInitialized) {
       logMsg('Инициализация Bluetooth LE...');
-      await BleClient.initialize({ androidNeverForLocation: true });
+      await BluetoothLe.initialize({ androidNeverForLocation: true });
       bleInitialized = true;
     }
 
@@ -542,25 +559,28 @@ async function startContinuousScan() {
     setScanState('Сканирование...');
     renderDiscoveredDevices();
 
-    await BleClient.requestLEScan(
-      {
-        allowDuplicates: true,
-        scanMode: 2
-      },
-      (result) => {
-        const id = result?.device?.deviceId;
-        if (!id) return;
-        const scannedName = extractScanName(result);
-        const prev = discoveredDevices.get(id);
-        const mergedName = scannedName || prev?.name || id;
-        discoveredDevices.set(id, {
-          deviceId: id,
-          name: mergedName,
-          rssi: typeof result?.rssi === 'number' ? result.rssi : prev?.rssi
-        });
-        renderDiscoveredDevices();
-      }
-    );
+    scanListenerHandle = await BluetoothLe.addListener('onScanResult', (result) => {
+      const id = result?.device?.deviceId;
+      if (!id) return;
+      const scannedName = extractScanName(result);
+      const prev = discoveredDevices.get(id);
+      const mergedName = scannedName || prev?.name || '';
+      const hasGloveUuid = Array.isArray(result?.uuids) && result.uuids.some(u => String(u).toLowerCase() === SERVICE_UUID.toLowerCase());
+      if (!mergedName && !hasGloveUuid) return;
+
+      discoveredDevices.set(id, {
+        deviceId: id,
+        name: mergedName || 'ESP32_GLOVE_BLE',
+        rssi: typeof result?.rssi === 'number' ? result.rssi : prev?.rssi
+      });
+      renderDiscoveredDevices();
+    });
+
+    await BluetoothLe.requestLEScan({
+      services: [SERVICE_UUID],
+      allowDuplicates: true,
+      scanMode: 2
+    });
   } catch (err) {
     isScanningActive = false;
     const details = err?.message || (typeof err === 'string' ? err : JSON.stringify(err));
@@ -570,27 +590,41 @@ async function startContinuousScan() {
   }
 }
 
+async function cleanupConnectionListeners() {
+  if (disconnectListenerHandle) {
+    try { await disconnectListenerHandle.remove(); } catch (_) {}
+    disconnectListenerHandle = null;
+  }
+  if (notifyListenerHandle) {
+    try { await notifyListenerHandle.remove(); } catch (_) {}
+    notifyListenerHandle = null;
+  }
+}
+
 function handleDisconnected() {
   bleDevice = null;
-  rxChar = null;
+  cleanupConnectionListeners();
   logMsg('Соединение с ESP32 разорвано.');
   showConnectScreen('Соединение разорвано.');
 }
 
 async function connectToScannedDevice(dev) {
-  const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
-  if (!BleClient || !dev?.deviceId) return;
+  const BluetoothLe = window.Capacitor?.Plugins?.BluetoothLe;
+  if (!BluetoothLe || !dev?.deviceId) return;
 
   try {
     await stopContinuousScan();
+    await cleanupConnectionListeners();
+
     const displayName = getDisplayDeviceName(dev.deviceId, dev.name);
     setConnectStatus(`Подключение к ${displayName}...`);
     logMsg(`Подключение к ${displayName} (${dev.deviceId})...`);
 
-    await BleClient.connect({
-      deviceId: dev.deviceId,
-      onDisconnect: () => handleDisconnected()
+    disconnectListenerHandle = await BluetoothLe.addListener(`disconnected|${dev.deviceId}`, () => {
+      handleDisconnected();
     });
+
+    await BluetoothLe.connect({ deviceId: dev.deviceId });
 
     bleDevice = {
       id: dev.deviceId,
@@ -599,17 +633,20 @@ async function connectToScannedDevice(dev) {
     };
 
     logMsg('Включение уведомлений TX...');
-    await BleClient.startNotifications(
-      {
-        deviceId: dev.deviceId,
-        service: SERVICE_UUID,
-        characteristic: TX_UUID
-      },
-      (value) => {
-        const text = new TextDecoder().decode(value);
-        handleTelemetry(text);
-      }
-    );
+    const notifyEvent = `notification|${dev.deviceId}|${SERVICE_UUID}|${TX_UUID}`;
+    notifyListenerHandle = await BluetoothLe.addListener(notifyEvent, (event) => {
+      if (!event?.value) return;
+      const text = typeof event.value === 'string'
+        ? hexToText(event.value)
+        : new TextDecoder().decode(event.value);
+      handleTelemetry(text);
+    });
+
+    await BluetoothLe.startNotifications({
+      deviceId: dev.deviceId,
+      service: SERVICE_UUID,
+      characteristic: TX_UUID
+    });
 
     logMsg('Подключено к ' + displayName);
     showAppScreen(dev.deviceId, bleDevice.rawName);
@@ -648,16 +685,16 @@ async function renameBluetoothConnection() {
 }
 
 async function disconnectBLE() {
-  const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
+  const BluetoothLe = window.Capacitor?.Plugins?.BluetoothLe;
+  await cleanupConnectionListeners();
   try {
-    if (bleDevice?.isNativeBle && BleClient) {
-      await BleClient.disconnect({ deviceId: bleDevice.id });
+    if (bleDevice?.isNativeBle && BluetoothLe) {
+      await BluetoothLe.disconnect({ deviceId: bleDevice.id });
     }
   } catch (err) {
     logMsg('Ошибка отключения: ' + (err?.message || JSON.stringify(err)));
   }
   bleDevice = null;
-  rxChar = null;
   logMsg('Отключено пользователем.');
   showConnectScreen('');
 }
@@ -666,25 +703,19 @@ async function sendCmd(payload) {
   const jsonStr = JSON.stringify(payload);
   logMsg('→ ' + jsonStr);
 
-  const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
-  if (bleDevice?.isNativeBle && BleClient) {
+  const BluetoothLe = window.Capacitor?.Plugins?.BluetoothLe;
+  if (bleDevice?.isNativeBle && BluetoothLe) {
     const bytes = new TextEncoder().encode(jsonStr);
-    const dataView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    await BleClient.write({
+    await BluetoothLe.write({
       deviceId: bleDevice.id,
       service: SERVICE_UUID,
       characteristic: RX_UUID,
-      value: dataView
+      value: bytesToHex(bytes)
     });
     return;
   }
 
-  if (!rxChar) {
-    logMsg('Нет активного BLE-подключения.');
-    return;
-  }
-  const encoded = new TextEncoder().encode(jsonStr);
-  await rxChar.writeValue(encoded);
+  logMsg('Нет активного BLE-подключения.');
 }
 
 function addCompletedCyclesToCurrentProgram(deltaCycles) {
