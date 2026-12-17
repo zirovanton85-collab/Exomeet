@@ -221,21 +221,33 @@ async function connectBLE() {
         optionalServices: [SERVICE_UUID]
       });
 
-      await BleClient.connect(device.deviceId, () => {
-        bleDevice = null;
-        rxChar = null;
-        document.getElementById('ble-status').textContent = 'BLE: отключено';
-        document.getElementById('ble-status').classList.remove('ok');
-        document.getElementById('btn-disconnect').disabled = true;
-        logMsg('Соединение с ESP32 разорвано.');
+      if (!device || !device.deviceId) {
+        logMsg('Устройство не выбрано.');
+        return;
+      }
+
+      logMsg(`Подключение к ${device.name || device.deviceId}...`);
+      await BleClient.connect({
+        deviceId: device.deviceId,
+        onDisconnect: () => {
+          bleDevice = null;
+          rxChar = null;
+          document.getElementById('ble-status').textContent = 'BLE: отключено';
+          document.getElementById('ble-status').classList.remove('ok');
+          document.getElementById('btn-disconnect').disabled = true;
+          logMsg('Соединение с ESP32 разорвано.');
+        }
       });
 
       bleDevice = { id: device.deviceId, name: device.name, isNativeBle: true };
 
+      logMsg('Включение уведомлений TX...');
       await BleClient.startNotifications(
-        device.deviceId,
-        SERVICE_UUID,
-        TX_UUID,
+        {
+          deviceId: device.deviceId,
+          service: SERVICE_UUID,
+          characteristic: TX_UUID
+        },
         (value) => {
           const text = new TextDecoder().decode(value);
           handleTelemetry(text);
@@ -247,7 +259,8 @@ async function connectBLE() {
       document.getElementById('btn-disconnect').disabled = false;
       logMsg('Подключено к ' + (device.name || 'ESP32'));
     } catch (err) {
-      logMsg('Ошибка BLE: ' + (err.message || JSON.stringify(err)));
+      const details = err?.message || (typeof err === 'string' ? err : JSON.stringify(err));
+      logMsg('Ошибка BLE: ' + details);
     }
     return;
   }
@@ -296,6 +309,7 @@ async function disconnectBLE() {
   if (bleDevice?.isNativeBle && BleClient) {
     await BleClient.disconnect({ deviceId: bleDevice.id });
     bleDevice = null;
+    rxChar = null;
     document.getElementById('ble-status').textContent = 'BLE: отключено';
     document.getElementById('ble-status').classList.remove('ok');
     document.getElementById('btn-disconnect').disabled = true;
