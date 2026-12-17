@@ -87,6 +87,11 @@ jobs:
           if (!xml.includes('tools:remove="android:maxSdkVersion"')) {
             xml = xml.replace(/<application\b/, '    ' + bleBlock + '\n\n    <application');
           }
+
+          if (!xml.includes('android:usesCleartextTraffic=')) {
+            xml = xml.replace(/<application\b/, '<application android:usesCleartextTraffic="true"');
+          }
+
           fs.writeFileSync(manifestPath, xml, 'utf8');
           console.log(xml);
           EOF
