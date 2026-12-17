@@ -16,57 +16,170 @@
       --border: #e2e8f0;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, Arial, sans-serif; }
-    body { margin: 0; padding: 14px; background: var(--bg); color: #0f172a; }
+    body { margin: 0; padding: 14px; background: var(--bg); color: #0f172a; min-height: 100vh; }
     .container { max-width: 900px; margin: 0 auto; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    h1 { font-size: 20px; margin: 0 0 8px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06); }
+    h1 { font-size: 21px; margin: 0 0 8px; }
     h2 { font-size: 16px; margin: 0 0 12px; }
     .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    input, select, textarea { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
-    textarea { width: 100%; min-height: 70px; resize: vertical; }
-    button { border: none; border-radius: 8px; padding: 9px 14px; font-size: 14px; font-weight: 600; color: #fff; cursor: pointer; user-select: none; touch-action: manipulation; }
+    input[type="text"], input[type="number"], select, textarea { padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }
+    textarea { width: 100%; min-height: 76px; resize: vertical; }
+    button { border: none; border-radius: 9px; padding: 10px 15px; font-size: 14px; font-weight: 600; color: #fff; cursor: pointer; user-select: none; touch-action: manipulation; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-blue { background: var(--primary); }
     .btn-green { background: var(--ok); }
     .btn-amber { background: var(--warn); }
     .btn-red { background: var(--danger); }
     .btn-gray { background: var(--muted); }
-    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #e2e8f0; color: #1e293b; }
+    .btn-outline { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
+    .badge { padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #e2e8f0; color: #1e293b; }
     .badge.ok { background: #dcfce7; color: #166534; }
+    .hint { font-size: 13px; color: var(--muted); }
+
+    /* Экран подключения */
+    #screen-connect {
+      min-height: calc(100vh - 28px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .connect-card {
+      width: 100%;
+      max-width: 440px;
+      text-align: center;
+      padding: 28px 22px;
+    }
+    .connect-title { font-size: 22px; font-weight: 700; margin: 0 0 8px; }
+    .connect-status { margin-top: 14px; font-size: 13px; color: var(--muted); min-height: 20px; }
+    .connect-error { color: var(--danger); font-weight: 600; }
+
+    /* Основной экран */
+    #screen-app { display: none; }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .session-panel { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .review-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px; padding: 12px; margin-top: 12px; }
+
+    /* Конструктор с ползунком */
+    .step-item {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 180px;
+    }
+    .slider-wrap input[type="range"] {
+      flex: 1;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    .pct-value {
+      min-width: 44px;
+      text-align: right;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--primary);
+    }
+    .prog-chip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #f8fafc; margin-bottom: 8px; }
+
+    /* Модальное окно «Для отладки» */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 1000;
+      padding: 14px;
+      overflow-y: auto;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-content {
+      background: var(--bg);
+      width: 100%;
+      max-width: 900px;
+      border-radius: 14px;
+      padding: 16px;
+      margin: 16px auto;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .modal-header h2 { margin: 0; font-size: 18px; }
+
     .motors-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
     .motor-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: #f8fafc; }
     .lim { display: inline-block; font-size: 12px; padding: 3px 7px; border-radius: 6px; margin-top: 6px; font-weight: 600; }
     .lim.on { background: #dcfce7; color: #166534; }
     .lim.off { background: #fee2e2; color: #991b1b; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
     th, td { border: 1px solid var(--border); padding: 7px 8px; text-align: left; vertical-align: top; }
     th { background: #f1f5f9; }
-    .log { background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 10px; height: 130px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 12px; }
-    .step-item { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #f8fafc; border: 1px solid var(--border); padding: 8px; border-radius: 8px; margin-bottom: 8px; }
-    .prog-chip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #f8fafc; margin-bottom: 8px; }
-    .hint { font-size: 12px; color: var(--muted); }
-    .review-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px; padding: 12px; margin-top: 12px; }
-    .session-panel { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
-    .log-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; margin-bottom: 8px; }
+    .log { background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 10px; height: 150px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 12px; }
+    .log-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
     .log-header h2 { margin: 0; }
   </style>
 </head>
 <body>
-<div class="container">
 
-  <!-- 1. ПОДКЛЮЧЕНИЕ И СЕССИЯ ПАЦИЕНТА -->
+<!-- ЭКРАН 1: СТАРТОВОЕ ПОДКЛЮЧЕНИЕ -->
+<div id="screen-connect">
+  <div class="card connect-card">
+    <h1 class="connect-title">Подключитесь к перчатке</h1>
+    <p class="hint" style="margin: 0 0 18px;">
+      Нажмите кнопку ниже, чтобы открыть список доступных плат Bluetooth
+    </p>
+    <button id="btn-connect" class="btn-blue" style="width: 100%; padding: 13px; font-size: 15px;">
+      Найти и подключить перчатку
+    </button>
+    <div id="connect-status" class="connect-status"></div>
+  </div>
+</div>
+
+<!-- ЭКРАН 2: ОСНОВНОЕ ПРИЛОЖЕНИЕ (ПОСЛЕ ПОДКЛЮЧЕНИЯ) -->
+<div id="screen-app" class="container">
+
+  <!-- ШАПКА -->
   <div class="card">
-    <div class="row" style="justify-content: space-between;">
-      <h1>Реабилитационная перчатка</h1>
-      <span id="ble-status" class="badge">BLE: отключено</span>
+    <div class="top-bar">
+      <div>
+        <h1 style="margin-bottom: 4px;">Реабилитационная перчатка</h1>
+        <div class="row" style="gap: 8px;">
+          <span id="ble-status" class="badge ok">BLE: подключено</span>
+          <span id="device-name-label" class="hint"></span>
+        </div>
+      </div>
+      <div class="row">
+        <button id="btn-open-debug" class="btn-outline">Для отладки</button>
+        <button id="btn-disconnect" class="btn-red">Отключить</button>
+      </div>
     </div>
-    <div class="row" style="margin-top: 8px;">
-      <button id="btn-connect" class="btn-blue">Подключить по Bluetooth</button>
-      <button id="btn-disconnect" class="btn-gray" disabled>Отключить</button>
-      <span id="device-status" class="hint">Плата: не подключена</span>
-    </div>
+  </div>
 
-    <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;">
+  <!-- СЕССИЯ ПАЦИЕНТА -->
+  <div class="card">
     <h2>Сессия пациента</h2>
 
     <!-- ЭТАП 1: ВВОД НОМЕРА ПАЦИЕНТА -->
@@ -95,7 +208,7 @@
         </label>
       </div>
 
-      <div id="session-progress-summary" class="hint" style="margin-bottom: 10px;">
+      <div id="session-progress-summary" class="hint" style="margin-bottom: 12px;">
         Выполнено в сессии: пока нет запусков
       </div>
 
@@ -119,24 +232,14 @@
     </div>
   </div>
 
-  <!-- 2. ТЕСТОВЫЕ КНОПКИ И РУЧНОЕ УПРАВЛЕНИЕ -->
+  <!-- КОНСТРУКТОР И СПИСОК СВОИХ ПРОГРАММ -->
   <div class="card">
-    <h2>Тестовые кнопки и ручное управление</h2>
+    <h2>Свои программы движения</h2>
+    <p class="hint" style="margin: 0 0 12px;">
+      Задайте уровень сжатия ползунком (0% — полностью разжато, 100% — полное сжатие).
+    </p>
+
     <div class="row" style="margin-bottom: 12px;">
-      <button class="btn-red" onclick="sendCmd({cmd:'reset'})">Сброс (Reset)</button>
-      <button class="btn-amber" onclick="sendCmd({cmd:'calibrate'})">Калибровка</button>
-      <button class="btn-green" onclick="sendCmd({cmd:'start', calibrateFirst:true, repsPerCycle:10})">Запуск</button>
-      <button class="btn-gray" onclick="sendCmd({cmd:'stop'})">Стоп</button>
-      <button class="btn-blue" onclick="sendCmd({cmd:'toggle_program'})">Сменить программу (1/2)</button>
-    </div>
-    <div id="manual-grid" class="motors-grid"></div>
-  </div>
-
-  <!-- 3. КОНСТРУКТОР И СПИСОК СВОИХ ПРОГРАММ -->
-  <div class="card">
-    <h2>Свои программы движения (% сжатия / разжатия)</h2>
-
-    <div class="row" style="margin-bottom: 10px;">
       <label>Название:
         <input id="custom-prog-name" type="text" placeholder="Например: Плавный хват" />
       </label>
@@ -147,36 +250,65 @@
 
     <div id="steps-list"></div>
 
-    <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;">
+    <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
     <h2>Сохранённые программы</h2>
     <div id="saved-programs-list"></div>
   </div>
 
-  <!-- 4. ТАБЛИЦА СТАТИСТИКИ И ЛОГ -->
-  <div class="card">
-    <h2>Таблица сессий</h2>
-    <div style="overflow-x:auto;">
-      <table>
-        <thead>
-          <tr>
-            <th>Время</th>
-            <th>Пациент</th>
-            <th>Циклы по программам (1 цикл = 10 повт.)</th>
-            <th>Отзыв</th>
-            <th>Сервер</th>
-          </tr>
-        </thead>
-        <tbody id="stats-tbody"></tbody>
-      </table>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО: ДЛЯ ОТЛАДКИ -->
+<div id="debug-modal" class="modal-backdrop">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Для отладки</h2>
+      <button id="btn-close-debug" class="btn-gray">Закрыть</button>
     </div>
 
-    <div class="log-header">
-      <h2>Журнал событий</h2>
-      <button id="btn-clear-log" class="btn-gray">Очистить лог</button>
+    <!-- ТЕСТОВЫЕ КНОПКИ И РУЧНОЕ УПРАВЛЕНИЕ -->
+    <div class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+        <h2 style="margin: 0;">Тестовые кнопки и ручное управление</h2>
+        <span id="device-status" class="hint">Плата: подключена</span>
+      </div>
+      <div class="row" style="margin-bottom: 12px;">
+        <button class="btn-red" onclick="sendCmd({cmd:'reset'})">Сброс (Reset)</button>
+        <button class="btn-amber" onclick="sendCmd({cmd:'calibrate'})">Калибровка</button>
+        <button class="btn-green" onclick="sendCmd({cmd:'start', calibrateFirst:true, repsPerCycle:10})">Запуск</button>
+        <button class="btn-gray" onclick="sendCmd({cmd:'stop'})">Стоп</button>
+        <button class="btn-blue" onclick="sendCmd({cmd:'toggle_program'})">Сменить программу (1/2)</button>
+      </div>
+      <div id="manual-grid" class="motors-grid"></div>
     </div>
-    <div id="log" class="log"></div>
+
+    <!-- ТАБЛИЦА СЕССИЙ -->
+    <div class="card">
+      <h2>Таблица сессий</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Время</th>
+              <th>Пациент</th>
+              <th>Циклы по программам (1 цикл = 10 повт.)</th>
+              <th>Отзыв</th>
+              <th>Сервер</th>
+            </tr>
+          </thead>
+          <tbody id="stats-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ЖУРНАЛ СОБЫТИЙ -->
+    <div class="card" style="margin-bottom: 0;">
+      <div class="log-header">
+        <h2>Журнал событий</h2>
+        <button id="btn-clear-log" class="btn-gray">Очистить лог</button>
+      </div>
+      <div id="log" class="log"></div>
+    </div>
   </div>
-
 </div>
 
 <script>
@@ -201,6 +333,27 @@ let currentRunningTargetCycles = 0;
 let currentRunningDoneCycles = 0;
 let currentRunningRepsBuffer = 0;
 
+function setConnectStatus(text, isError = false) {
+  const el = document.getElementById('connect-status');
+  el.textContent = text || '';
+  el.classList.toggle('connect-error', Boolean(isError));
+}
+
+function showAppScreen(deviceName) {
+  document.getElementById('screen-connect').style.display = 'none';
+  document.getElementById('screen-app').style.display = 'block';
+  document.getElementById('device-name-label').textContent = deviceName || 'ESP32';
+  setConnectStatus('');
+}
+
+function showConnectScreen(message = '', isError = false) {
+  document.getElementById('debug-modal').classList.remove('open');
+  document.getElementById('screen-app').style.display = 'none';
+  document.getElementById('screen-connect').style.display = 'flex';
+  document.getElementById('device-status').textContent = 'Плата: не подключена';
+  setConnectStatus(message, isError);
+}
+
 function logMsg(msg) {
   const el = document.getElementById('log');
   const time = new Date().toLocaleTimeString();
@@ -208,35 +361,40 @@ function logMsg(msg) {
   el.scrollTop = el.scrollHeight;
 }
 
+function handleDisconnected() {
+  bleDevice = null;
+  rxChar = null;
+  logMsg('Соединение с ESP32 разорвано.');
+  showConnectScreen('Соединение разорвано. Подключитесь заново.');
+}
+
 async function connectBLE() {
   const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
 
   if (BleClient && window.Capacitor?.isNativePlatform?.()) {
     try {
+      setConnectStatus('Инициализация Bluetooth...');
       logMsg('Инициализация Bluetooth LE...');
       await BleClient.initialize({ androidNeverForLocation: true });
 
+      setConnectStatus('Выберите плату в списке...');
       const device = await BleClient.requestDevice({
         services: [SERVICE_UUID],
         optionalServices: [SERVICE_UUID]
       });
 
       if (!device || !device.deviceId) {
-        logMsg('Устройство не выбрано.');
+        setConnectStatus('');
         return;
       }
 
-      logMsg(`Подключение к ${device.name || device.deviceId}...`);
+      const name = device.name || device.deviceId;
+      setConnectStatus(`Подключение к ${name}...`);
+      logMsg(`Подключение к ${name}...`);
+
       await BleClient.connect({
         deviceId: device.deviceId,
-        onDisconnect: () => {
-          bleDevice = null;
-          rxChar = null;
-          document.getElementById('ble-status').textContent = 'BLE: отключено';
-          document.getElementById('ble-status').classList.remove('ok');
-          document.getElementById('btn-disconnect').disabled = true;
-          logMsg('Соединение с ESP32 разорвано.');
-        }
+        onDisconnect: () => handleDisconnected()
       });
 
       bleDevice = { id: device.deviceId, name: device.name, isNativeBle: true };
@@ -254,35 +412,28 @@ async function connectBLE() {
         }
       );
 
-      document.getElementById('ble-status').textContent = 'BLE: подключено';
-      document.getElementById('ble-status').classList.add('ok');
-      document.getElementById('btn-disconnect').disabled = false;
       logMsg('Подключено к ' + (device.name || 'ESP32'));
+      showAppScreen(device.name || 'ESP32');
     } catch (err) {
       const details = err?.message || (typeof err === 'string' ? err : JSON.stringify(err));
       logMsg('Ошибка BLE: ' + details);
+      setConnectStatus('Ошибка подключения: ' + details, true);
     }
     return;
   }
 
   if (!navigator.bluetooth) {
-    alert('Web Bluetooth не поддерживается в этом браузере. Используйте Chrome/Edge на Android/ПК или сборку Capacitor.');
+    setConnectStatus('Web Bluetooth не поддерживается в этом браузере.', true);
     return;
   }
   try {
+    setConnectStatus('Поиск устройства ESP32...');
     logMsg('Поиск устройства ESP32...');
     bleDevice = await navigator.bluetooth.requestDevice({
       acceptAllDevices: true,
       optionalServices: [SERVICE_UUID]
     });
-    bleDevice.addEventListener('gattserverdisconnected', () => {
-      bleDevice = null;
-      rxChar = null;
-      document.getElementById('ble-status').textContent = 'BLE: отключено';
-      document.getElementById('ble-status').classList.remove('ok');
-      document.getElementById('btn-disconnect').disabled = true;
-      logMsg('Соединение с ESP32 разорвано.');
-    });
+    bleDevice.addEventListener('gattserverdisconnected', handleDisconnected);
 
     const server = await bleDevice.gatt.connect();
     const service = await server.getPrimaryService(SERVICE_UUID);
@@ -295,29 +446,29 @@ async function connectBLE() {
       handleTelemetry(text);
     });
 
-    document.getElementById('ble-status').textContent = 'BLE: подключено';
-    document.getElementById('ble-status').classList.add('ok');
-    document.getElementById('btn-disconnect').disabled = false;
     logMsg('Подключено к ' + (bleDevice.name || 'ESP32'));
+    showAppScreen(bleDevice.name || 'ESP32');
   } catch (err) {
     logMsg('Ошибка BLE: ' + err.message);
+    setConnectStatus('Ошибка подключения: ' + err.message, true);
   }
 }
 
 async function disconnectBLE() {
   const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
-  if (bleDevice?.isNativeBle && BleClient) {
-    await BleClient.disconnect({ deviceId: bleDevice.id });
-    bleDevice = null;
-    rxChar = null;
-    document.getElementById('ble-status').textContent = 'BLE: отключено';
-    document.getElementById('ble-status').classList.remove('ok');
-    document.getElementById('btn-disconnect').disabled = true;
-    return;
+  try {
+    if (bleDevice?.isNativeBle && BleClient) {
+      await BleClient.disconnect({ deviceId: bleDevice.id });
+    } else if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+      bleDevice.gatt.disconnect();
+    }
+  } catch (err) {
+    logMsg('Ошибка отключения: ' + (err?.message || JSON.stringify(err)));
   }
-  if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
-    bleDevice.gatt.disconnect();
-  }
+  bleDevice = null;
+  rxChar = null;
+  logMsg('Отключено пользователем.');
+  showConnectScreen('Вы отключились от перчатки.');
 }
 
 async function sendCmd(payload) {
@@ -431,8 +582,9 @@ function renderLimits(limits) {
   });
 }
 
-function addStepRow(step = { motor: -1, action: 'compress', percent: 50, pauseMs: 300 }) {
+function addStepRow(step = { motor: -1, percent: 50, pauseMs: 300 }) {
   const container = document.getElementById('steps-list');
+  const pct = Math.max(0, Math.min(100, parseInt(step.percent ?? 50, 10)));
   const div = document.createElement('div');
   div.className = 'step-item';
   div.innerHTML = `
@@ -443,18 +595,24 @@ function addStepRow(step = { motor: -1, action: 'compress', percent: 50, pauseMs
       <option value="2" ${step.motor === 2 ? 'selected' : ''}>Привод #3</option>
       <option value="3" ${step.motor === 3 ? 'selected' : ''}>Привод #4</option>
     </select>
-    <select class="s-action">
-      <option value="compress" ${step.action === 'compress' ? 'selected' : ''}>Сжатие</option>
-      <option value="release" ${step.action === 'release' ? 'selected' : ''}>Разжатие</option>
-    </select>
-    <label>Уровень (%):
-      <input type="number" class="s-pct" value="${step.percent}" min="0" max="100" style="width:72px;" />%
-    </label>
-    <label>Пауза (мс):
-      <input type="number" class="s-pause" value="${step.pauseMs}" min="0" max="10000" style="width:82px;" />
+    <div class="slider-wrap">
+      <span class="hint">Сжатие:</span>
+      <input type="range" class="s-pct" min="0" max="100" step="1" value="${pct}" />
+      <span class="pct-value">${pct}%</span>
+    </div>
+    <label class="row" style="gap:6px;">
+      <span class="hint">Пауза (мс):</span>
+      <input type="number" class="s-pause" value="${step.pauseMs ?? 300}" min="0" max="10000" style="width:82px;" />
     </label>
     <button class="btn-red" onclick="this.parentElement.remove()">✕</button>
   `;
+
+  const rangeEl = div.querySelector('.s-pct');
+  const valEl = div.querySelector('.pct-value');
+  rangeEl.addEventListener('input', () => {
+    valEl.textContent = rangeEl.value + '%';
+  });
+
   container.appendChild(div);
 }
 
@@ -463,7 +621,7 @@ function collectStepsFromUI() {
     const rawPct = parseInt(row.querySelector('.s-pct').value || '0', 10);
     return {
       motor: parseInt(row.querySelector('.s-motor').value, 10),
-      action: row.querySelector('.s-action').value,
+      action: 'compress',
       percent: Math.max(0, Math.min(100, rawPct)),
       pauseMs: Math.max(0, parseInt(row.querySelector('.s-pause').value || '0', 10))
     };
@@ -476,8 +634,8 @@ function resetProgramEditor() {
   document.getElementById('btn-save-custom').textContent = 'Сохранить программу';
   document.getElementById('btn-cancel-edit').style.display = 'none';
   document.getElementById('steps-list').innerHTML = '';
-  addStepRow({ motor: -1, action: 'compress', percent: 80, pauseMs: 300 });
-  addStepRow({ motor: -1, action: 'release', percent: 100, pauseMs: 300 });
+  addStepRow({ motor: -1, percent: 80, pauseMs: 300 });
+  addStepRow({ motor: -1, percent: 0, pauseMs: 300 });
 }
 
 function saveCustomProgram() {
@@ -532,8 +690,7 @@ function renderSavedPrograms() {
   customPrograms.forEach(p => {
     const desc = p.steps.map(s => {
       const mText = s.motor === -1 ? 'Все' : `#${s.motor + 1}`;
-      const aText = s.action === 'compress' ? 'сжатие' : 'разжатие';
-      return `${mText}: ${aText} ${s.percent}% (пауза ${s.pauseMs} мс)`;
+      return `${mText}: ${s.percent}% (пауза ${s.pauseMs} мс)`;
     }).join(' → ');
 
     const div = document.createElement('div');
@@ -725,6 +882,13 @@ function renderSessions() {
 function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 }
+
+const debugModal = document.getElementById('debug-modal');
+document.getElementById('btn-open-debug').addEventListener('click', () => debugModal.classList.add('open'));
+document.getElementById('btn-close-debug').addEventListener('click', () => debugModal.classList.remove('open'));
+debugModal.addEventListener('click', (e) => {
+  if (e.target === debugModal) debugModal.classList.remove('open');
+});
 
 document.getElementById('btn-connect').addEventListener('click', connectBLE);
 document.getElementById('btn-disconnect').addEventListener('click', disconnectBLE);
