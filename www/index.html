@@ -684,7 +684,7 @@
         <button id="btn-rename-ble" class="btn-blue">Изменить название блютуз соединения</button>
       </div>
       <div class="hint" style="margin-top: 8px;">
-        Обновляет отображаемое имя в приложении и отправляет команду <code>set_ble_name</code> на плату (если поддерживается скетчем).
+        Сохраняет имя соединения в приложении (включая долгие перерывы и повторные подключения).
       </div>
     </div>
 
@@ -757,7 +757,10 @@ let scanListenerHandle = null;
 let disconnectListenerHandle = null;
 let notifyListenerHandle = null;
 let discoveredDevices = new Map();
-let bleCustomNames = JSON.parse(localStorage.getItem('glove_ble_names_v1') || '{}');
+
+// Храним кастомные имена по deviceId и по базовому заводскому имени (например ESP32_GLOVE_BLE)
+let bleCustomNamesById = JSON.parse(localStorage.getItem('glove_ble_names_by_id_v1') || '{}');
+let bleCustomNamesByBase = JSON.parse(localStorage.getItem('glove_ble_names_by_base_v1') || '{}');
 
 let sessions = JSON.parse(localStorage.getItem('glove_sessions_v3') || '[]');
 let customPrograms = JSON.parse(localStorage.getItem('glove_custom_programs_v1') || '[]');
@@ -771,6 +774,26 @@ let currentRunningProgName = null;
 let currentRunningTargetCycles = 0;
 let currentRunningDoneCycles = 0;
 let currentRunningRepsBuffer = 0;
+
+function getDisplayDeviceName(deviceId, rawName) {
+  if (deviceId && bleCustomNamesById[deviceId]) {
+    return bleCustomNamesById[deviceId];
+  }
+  if (rawName && bleCustomNamesByBase[rawName]) {
+    return bleCustomNamesByBase[rawName];
+  }
+  return rawName || 'ESP32_GLOVE_BLE';
+}
+
+function saveCustomNameForDevice(deviceId, rawName, newName) {
+  if (deviceId) {
+    bleCustomNamesById[deviceId] = newName;
+    localStorage.setItem('glove_ble_names_by_id_v1', JSON.stringify(bleCustomNamesById));
+  }
+  const baseKey = rawName || 'ESP32_GLOVE_BLE';
+  bleCustomNamesByBase[baseKey] = newName;
+  localStorage.setItem('glove_ble_names_by_base_v1', JSON.stringify(bleCustomNamesByBase));
+}
 
 function initApiInputs() {
   document.getElementById('api-url-input').value = apiConfig.url || DEFAULT_API_URL;
@@ -787,7 +810,37 @@ function saveApiConfig() {
   apiConfig = { url: rawUrl, key };
   localStorage.setItem('glove_api_cfg_v1', JSON.stringify(apiConfig));
   logMsg(`Сохранены настройки сервера: ${rawUrl}`);
-  syncPendingSessions();
+}
+
+async function postJsonWithCapOrFetch(url, headers, bodyObj) {
+  const capHttp = window.Capacitor?.Plugins?.CapacitorHttp;
+  if (capHttp && window.Capacitor?.isNativePlatform?.() && typeof capHttp.post === 'function') {
+    const res = await capHttp.post({
+      url,
+      headers: {
+        ...headers,
+        'Accept': 'application/json'
+      },
+      data: bodyObj
+    });
+    const status = res?.status ?? 0;
+    if (status < 200 || status >= 300) {
+      throw new Error(`HTTP ${status} ${JSON.stringify(res?.data || '')}`);
+    }
+    return res?.data;
+  }
+
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(bodyObj)
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => '');
+    throw new Error(`HTTP ${resp.status} ${errText}`);
+  }
+  return resp.json().catch(() => ({}));
 }
 
 async function sendSessionToServer(sessionObj) {
@@ -798,24 +851,16 @@ async function sendSessionToServer(sessionObj) {
     headers['X-API-Key'] = apiKey;
   }
 
-  const resp = await fetch(`${baseUrl}/api/sessions`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      id: sessionObj.id,
-      timestamp: sessionObj.timestamp,
-      patientId: sessionObj.patientId,
-      cyclesByProgram: sessionObj.cyclesByProgram || {},
-      comment: sessionObj.comment || '',
-      deviceName: bleDevice ? getDisplayDeviceName(bleDevice.id, bleDevice.rawName) : ''
-    })
-  });
+  const payload = {
+    id: sessionObj.id,
+    timestamp: sessionObj.timestamp,
+    patientId: sessionObj.patientId,
+    cyclesByProgram: sessionObj.cyclesByProgram || {},
+    comment: sessionObj.comment || '',
+    deviceName: bleDevice ? getDisplayDeviceName(bleDevice.id, bleDevice.rawName) : ''
+  };
 
-  if (!resp.ok) {
-    const errText = await resp.text().catch(() => '');
-    throw new Error(`HTTP ${resp.status} ${errText}`);
-  }
-  return resp.json();
+  return postJsonWithCapOrFetch(`${baseUrl}/api/sessions`, headers, payload);
 }
 
 async function syncPendingSessions() {
@@ -828,7 +873,8 @@ async function syncPendingSessions() {
       changed = true;
       logMsg(`Сессия ${s.patientId} отправлена на сервер.`);
     } catch (err) {
-      logMsg(`Ошибка отправки сессии ${s.patientId}: ${err.message}`);
+      const msg = err?.message || (typeof err === 'string' ? err : JSON.stringify(err));
+      logMsg(`Ошибка отправки сессии ${s.patientId}: ${msg}`);
     }
   }
   if (changed) {
@@ -853,13 +899,6 @@ function hexToText(hexStr) {
 function formatDelaySec(pauseMs) {
   const sec = Math.max(0, (Number(pauseMs) || 0) / 1000);
   return Number(sec.toFixed(2)) + ' с';
-}
-
-function getDisplayDeviceName(deviceId, rawName) {
-  if (deviceId && bleCustomNames[deviceId]) {
-    return bleCustomNames[deviceId];
-  }
-  return rawName || 'BLE-устройство';
 }
 
 function setConnectStatus(text, isError = false) {
@@ -912,8 +951,10 @@ function extractScanName(result) {
 function renderDiscoveredDevices() {
   const listEl = document.getElementById('ble-devices-list');
   const items = Array.from(discoveredDevices.values()).sort((a, b) => {
-    const aGlove = /esp32|glove/i.test((a.name || '') + ' ' + (bleCustomNames[a.deviceId] || '')) ? 0 : 1;
-    const bGlove = /esp32|glove/i.test((b.name || '') + ' ' + (bleCustomNames[b.deviceId] || '')) ? 0 : 1;
+    const aName = getDisplayDeviceName(a.deviceId, a.rawName);
+    const bName = getDisplayDeviceName(b.deviceId, b.rawName);
+    const aGlove = /esp32|glove|meet/i.test(aName + ' ' + (a.rawName || '')) ? 0 : 1;
+    const bGlove = /esp32|glove|meet/i.test(bName + ' ' + (b.rawName || '')) ? 0 : 1;
     if (aGlove !== bGlove) return aGlove - bGlove;
     return (b.rssi ?? -999) - (a.rssi ?? -999);
   });
@@ -925,7 +966,7 @@ function renderDiscoveredDevices() {
 
   listEl.innerHTML = '';
   items.forEach(dev => {
-    const shownName = getDisplayDeviceName(dev.deviceId, dev.name);
+    const shownName = getDisplayDeviceName(dev.deviceId, dev.rawName);
     const div = document.createElement('div');
     div.className = 'ble-item';
     div.innerHTML = `
@@ -975,13 +1016,13 @@ async function startContinuousScan() {
       if (!id) return;
       const scannedName = extractScanName(result);
       const prev = discoveredDevices.get(id);
-      const mergedName = scannedName || prev?.name || '';
+      const rawName = scannedName || prev?.rawName || 'ESP32_GLOVE_BLE';
       const hasGloveUuid = Array.isArray(result?.uuids) && result.uuids.some(u => String(u).toLowerCase() === SERVICE_UUID.toLowerCase());
-      if (!mergedName && !hasGloveUuid) return;
+      if (!scannedName && !prev?.rawName && !hasGloveUuid) return;
 
       discoveredDevices.set(id, {
         deviceId: id,
-        name: mergedName || 'ESP32_GLOVE_BLE',
+        rawName,
         rssi: typeof result?.rssi === 'number' ? result.rssi : prev?.rssi
       });
       renderDiscoveredDevices();
@@ -1027,7 +1068,8 @@ async function connectToScannedDevice(dev) {
     await stopContinuousScan();
     await cleanupConnectionListeners();
 
-    const displayName = getDisplayDeviceName(dev.deviceId, dev.name);
+    const rawName = dev.rawName || 'ESP32_GLOVE_BLE';
+    const displayName = getDisplayDeviceName(dev.deviceId, rawName);
     setConnectStatus(`Подключение к ${displayName}...`);
     logMsg(`Подключение к ${displayName} (${dev.deviceId})...`);
 
@@ -1039,7 +1081,7 @@ async function connectToScannedDevice(dev) {
 
     bleDevice = {
       id: dev.deviceId,
-      rawName: dev.name || 'ESP32',
+      rawName,
       isNativeBle: true
     };
 
@@ -1060,7 +1102,7 @@ async function connectToScannedDevice(dev) {
     });
 
     logMsg('Подключено к ' + displayName);
-    showAppScreen(dev.deviceId, bleDevice.rawName);
+    showAppScreen(dev.deviceId, rawName);
   } catch (err) {
     const details = err?.message || (typeof err === 'string' ? err : JSON.stringify(err));
     logMsg('Ошибка BLE: ' + details);
@@ -1077,22 +1119,13 @@ async function renameBluetoothConnection() {
     return;
   }
 
-  if (bleDevice?.id) {
-    bleCustomNames[bleDevice.id] = newName;
-    localStorage.setItem('glove_ble_names_v1', JSON.stringify(bleCustomNames));
-    document.getElementById('device-name-label').textContent = newName;
-    if (discoveredDevices.has(bleDevice.id)) {
-      const item = discoveredDevices.get(bleDevice.id);
-      item.name = newName;
-      discoveredDevices.set(bleDevice.id, item);
-      renderDiscoveredDevices();
-    }
-  }
+  const targetId = bleDevice?.id || '';
+  const targetRawName = bleDevice?.rawName || 'ESP32_GLOVE_BLE';
+  saveCustomNameForDevice(targetId, targetRawName, newName);
 
+  document.getElementById('device-name-label').textContent = newName;
+  renderDiscoveredDevices();
   logMsg(`Название соединения изменено на "${newName}"`);
-  try {
-    await sendCmd({ cmd: 'set_ble_name', name: newName });
-  } catch (_) {}
 }
 
 async function disconnectBLE() {
@@ -1542,7 +1575,7 @@ async function confirmFinishSession() {
   sessions.unshift(newSession);
   localStorage.setItem('glove_sessions_v3', JSON.stringify(sessions));
   renderSessions();
-  logMsg(`Сессия ${currentPatientId} сохранена локально.`);
+  logMsg(`Сессия ${currentPatientId} завершена.`);
 
   sessionActive = false;
   currentPatientId = '';
