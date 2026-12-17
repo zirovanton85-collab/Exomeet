@@ -17,7 +17,7 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, Arial, sans-serif; }
     body { margin: 0; padding: 14px; background: var(--bg); color: #0f172a; min-height: 100vh; }
-    .container { max-width: 900px; margin: 0 auto; }
+    .container { max-width: 920px; margin: 0 auto; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06); }
     h1 { font-size: 21px; margin: 0 0 8px; }
     h2 { font-size: 16px; margin: 0 0 12px; }
@@ -25,6 +25,7 @@
     input[type="text"], input[type="number"], select, textarea { padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }
     textarea { width: 100%; min-height: 76px; resize: vertical; }
     button { border: none; border-radius: 9px; padding: 10px 15px; font-size: 14px; font-weight: 600; color: #fff; cursor: pointer; user-select: none; touch-action: manipulation; }
+    button.btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 7px; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-blue { background: var(--primary); }
     .btn-green { background: var(--ok); }
@@ -36,7 +37,7 @@
     .badge.ok { background: #dcfce7; color: #166534; }
     .hint { font-size: 13px; color: var(--muted); }
 
-    /* Экран подключения */
+    /* Экран подключения и кастомная панелька BLE */
     #screen-connect {
       min-height: calc(100vh - 28px);
       display: flex;
@@ -45,12 +46,38 @@
     }
     .connect-card {
       width: 100%;
-      max-width: 440px;
-      text-align: center;
-      padding: 28px 22px;
+      max-width: 520px;
+      padding: 24px 20px;
     }
-    .connect-title { font-size: 22px; font-weight: 700; margin: 0 0 8px; }
-    .connect-status { margin-top: 14px; font-size: 13px; color: var(--muted); min-height: 20px; }
+    .connect-title { font-size: 22px; font-weight: 700; margin: 0 0 6px; text-align: center; }
+    .ble-panel {
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #f8fafc;
+      padding: 12px;
+    }
+    .ble-list {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .ble-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .ble-item-name { font-weight: 700; font-size: 14px; }
+    .ble-item-meta { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
+    .connect-status { margin-top: 12px; font-size: 13px; color: var(--muted); min-height: 20px; text-align: center; }
     .connect-error { color: var(--danger); font-weight: 600; }
 
     /* Основной экран */
@@ -65,24 +92,61 @@
     .session-panel { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
     .review-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px; padding: 12px; margin-top: 12px; }
 
-    /* Конструктор с ползунком */
+    /* Конструктор с галочками приводов и ползунком */
     .step-item {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 12px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .step-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .motors-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .chk-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chk-pill input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      margin: 0;
+    }
+    .step-bottom {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
       align-items: center;
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      padding: 10px 12px;
-      border-radius: 10px;
-      margin-bottom: 8px;
     }
     .slider-wrap {
       display: flex;
       align-items: center;
       gap: 8px;
       flex: 1;
-      min-width: 180px;
+      min-width: 190px;
     }
     .slider-wrap input[type="range"] {
       flex: 1;
@@ -114,7 +178,7 @@
     .modal-content {
       background: var(--bg);
       width: 100%;
-      max-width: 900px;
+      max-width: 920px;
       border-radius: 14px;
       padding: 16px;
       margin: 16px auto;
@@ -144,16 +208,28 @@
 </head>
 <body>
 
-<!-- ЭКРАН 1: СТАРТОВОЕ ПОДКЛЮЧЕНИЕ -->
+<!-- ЭКРАН 1: СТАРТОВОЕ ПОДКЛЮЧЕНИЕ И СВОЯ ПАНЕЛЬ BLE -->
 <div id="screen-connect">
   <div class="card connect-card">
     <h1 class="connect-title">Подключитесь к перчатке</h1>
-    <p class="hint" style="margin: 0 0 18px;">
-      Нажмите кнопку ниже, чтобы открыть список доступных плат Bluetooth
+    <p class="hint" style="margin: 0; text-align: center;">
+      Выберите устройство из списка доступных Bluetooth-соединений
     </p>
-    <button id="btn-connect" class="btn-blue" style="width: 100%; padding: 13px; font-size: 15px;">
-      Найти и подключить перчатку
-    </button>
+
+    <div class="ble-panel">
+      <div class="row" style="justify-content: space-between;">
+        <button id="btn-scan" class="btn-blue">Сканировать</button>
+        <button id="btn-stop-scan" class="btn-gray" disabled>Стоп</button>
+        <span id="scan-state" class="hint">Ожидание</span>
+      </div>
+
+      <div id="ble-devices-list" class="ble-list">
+        <div class="hint" style="padding: 8px; text-align: center;">
+          Нажмите «Сканировать», чтобы найти платы перчатки
+        </div>
+      </div>
+    </div>
+
     <div id="connect-status" class="connect-status"></div>
   </div>
 </div>
@@ -236,7 +312,7 @@
   <div class="card">
     <h2>Свои программы движения</h2>
     <p class="hint" style="margin: 0 0 12px;">
-      Задайте уровень сжатия ползунком (0% — полностью разжато, 100% — полное сжатие).
+      Отметьте нужные приводы галочками и задайте уровень сжатия ползунком (0% — полностью разжато, 100% — полное сжатие).
     </p>
 
     <div class="row" style="margin-bottom: 12px;">
@@ -263,6 +339,18 @@
     <div class="modal-header">
       <h2>Для отладки</h2>
       <button id="btn-close-debug" class="btn-gray">Закрыть</button>
+    </div>
+
+    <!-- НАЗВАНИЕ BLUETOOTH-СОЕДИНЕНИЯ -->
+    <div class="card">
+      <h2>Название Bluetooth-соединения</h2>
+      <div class="row">
+        <input id="ble-custom-name-input" type="text" placeholder="Новое название соединения" style="flex: 1; min-width: 200px;" />
+        <button id="btn-rename-ble" class="btn-blue">Изменить название блютуз соединения</button>
+      </div>
+      <div class="hint" style="margin-top: 8px;">
+        Обновляет отображаемое имя в приложении и отправляет команду <code>set_ble_name</code> на плату (если поддерживается скетчем).
+      </div>
     </div>
 
     <!-- ТЕСТОВЫЕ КНОПКИ И РУЧНОЕ УПРАВЛЕНИЕ -->
@@ -319,6 +407,9 @@ const REPS_PER_CYCLE = 10;
 
 let bleDevice = null;
 let rxChar = null;
+let isScanning = false;
+let discoveredDevices = new Map();
+let bleCustomNames = JSON.parse(localStorage.getItem('glove_ble_names_v1') || '{}');
 
 let sessions = JSON.parse(localStorage.getItem('glove_sessions_v3') || '[]');
 let customPrograms = JSON.parse(localStorage.getItem('glove_custom_programs_v1') || '[]');
@@ -333,16 +424,29 @@ let currentRunningTargetCycles = 0;
 let currentRunningDoneCycles = 0;
 let currentRunningRepsBuffer = 0;
 
+function getDisplayDeviceName(deviceId, rawName) {
+  if (deviceId && bleCustomNames[deviceId]) {
+    return bleCustomNames[deviceId];
+  }
+  return rawName || 'ESP32';
+}
+
 function setConnectStatus(text, isError = false) {
   const el = document.getElementById('connect-status');
   el.textContent = text || '';
   el.classList.toggle('connect-error', Boolean(isError));
 }
 
-function showAppScreen(deviceName) {
+function setScanState(text) {
+  document.getElementById('scan-state').textContent = text;
+}
+
+function showAppScreen(deviceId, rawName) {
   document.getElementById('screen-connect').style.display = 'none';
   document.getElementById('screen-app').style.display = 'block';
-  document.getElementById('device-name-label').textContent = deviceName || 'ESP32';
+  const displayName = getDisplayDeviceName(deviceId, rawName);
+  document.getElementById('device-name-label').textContent = displayName;
+  document.getElementById('ble-custom-name-input').value = displayName;
   setConnectStatus('');
 }
 
@@ -361,6 +465,103 @@ function logMsg(msg) {
   el.scrollTop = el.scrollHeight;
 }
 
+function renderDiscoveredDevices() {
+  const listEl = document.getElementById('ble-devices-list');
+  const items = Array.from(discoveredDevices.values());
+  if (items.length === 0) {
+    listEl.innerHTML = `<div class="hint" style="padding: 8px; text-align: center;">${
+      isScanning ? 'Поиск устройств...' : 'Устройства не найдены. Нажмите «Сканировать».'
+    }</div>`;
+    return;
+  }
+
+  listEl.innerHTML = '';
+  items.forEach(dev => {
+    const shownName = getDisplayDeviceName(dev.deviceId, dev.localName || dev.name);
+    const div = document.createElement('div');
+    div.className = 'ble-item';
+    div.innerHTML = `
+      <div>
+        <div class="ble-item-name">${escapeHtml(shownName)}</div>
+        <div class="ble-item-meta">${escapeHtml(dev.deviceId)}${typeof dev.rssi === 'number' ? ` · ${dev.rssi} dBm` : ''}</div>
+      </div>
+      <button class="btn-green btn-sm">Подключить</button>
+    `;
+    div.querySelector('button').addEventListener('click', () => connectToScannedDevice(dev));
+    listEl.appendChild(div);
+  });
+}
+
+async function stopBLEScan() {
+  const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
+  if (BleClient && isScanning) {
+    try {
+      await BleClient.stopLEScan();
+    } catch (_) {}
+  }
+  isScanning = false;
+  document.getElementById('btn-scan').disabled = false;
+  document.getElementById('btn-stop-scan').disabled = true;
+  setScanState('Остановлено');
+  renderDiscoveredDevices();
+}
+
+async function startBLEScan() {
+  const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
+  if (!BleClient || !window.Capacitor?.isNativePlatform?.()) {
+    setConnectStatus('Кастомное сканирование доступно в Android-приложении Capacitor.', true);
+    return;
+  }
+
+  try {
+    setConnectStatus('');
+    logMsg('Инициализация Bluetooth LE...');
+    await BleClient.initialize({ androidNeverForLocation: true });
+
+    discoveredDevices.clear();
+    isScanning = true;
+    document.getElementById('btn-scan').disabled = true;
+    document.getElementById('btn-stop-scan').disabled = false;
+    setScanState('Сканирование...');
+    renderDiscoveredDevices();
+
+    await BleClient.requestLEScan(
+      {
+        allowDuplicates: false
+      },
+      (result) => {
+        const id = result.device?.deviceId;
+        if (!id) return;
+        const name = result.localName || result.device?.name || '';
+        const matchesService = Array.isArray(result.uuids) && result.uuids.some(u => String(u).toLowerCase() === SERVICE_UUID.toLowerCase());
+        if (!name && !matchesService) return;
+
+        discoveredDevices.set(id, {
+          deviceId: id,
+          name: result.device?.name || name || 'ESP32',
+          localName: name || result.device?.name || 'ESP32',
+          rssi: result.rssi
+        });
+        renderDiscoveredDevices();
+      }
+    );
+
+    setTimeout(() => {
+      if (isScanning) {
+        stopBLEScan();
+      }
+    }, 10000);
+  } catch (err) {
+    isScanning = false;
+    document.getElementById('btn-scan').disabled = false;
+    document.getElementById('btn-stop-scan').disabled = true;
+    setScanState('Ошибка');
+    const details = err?.message || (typeof err === 'string' ? err : JSON.stringify(err));
+    logMsg('Ошибка сканирования BLE: ' + details);
+    setConnectStatus('Ошибка сканирования: ' + details, true);
+  }
+}
+
 function handleDisconnected() {
   bleDevice = null;
   rxChar = null;
@@ -368,90 +569,73 @@ function handleDisconnected() {
   showConnectScreen('Соединение разорвано. Подключитесь заново.');
 }
 
-async function connectBLE() {
+async function connectToScannedDevice(dev) {
   const BleClient = window.Capacitor?.Plugins?.BluetoothLe;
+  if (!BleClient || !dev?.deviceId) return;
 
-  if (BleClient && window.Capacitor?.isNativePlatform?.()) {
-    try {
-      setConnectStatus('Инициализация Bluetooth...');
-      logMsg('Инициализация Bluetooth LE...');
-      await BleClient.initialize({ androidNeverForLocation: true });
-
-      setConnectStatus('Выберите плату в списке...');
-      const device = await BleClient.requestDevice({
-        services: [SERVICE_UUID],
-        optionalServices: [SERVICE_UUID]
-      });
-
-      if (!device || !device.deviceId) {
-        setConnectStatus('');
-        return;
-      }
-
-      const name = device.name || device.deviceId;
-      setConnectStatus(`Подключение к ${name}...`);
-      logMsg(`Подключение к ${name}...`);
-
-      await BleClient.connect({
-        deviceId: device.deviceId,
-        onDisconnect: () => handleDisconnected()
-      });
-
-      bleDevice = { id: device.deviceId, name: device.name, isNativeBle: true };
-
-      logMsg('Включение уведомлений TX...');
-      await BleClient.startNotifications(
-        {
-          deviceId: device.deviceId,
-          service: SERVICE_UUID,
-          characteristic: TX_UUID
-        },
-        (value) => {
-          const text = new TextDecoder().decode(value);
-          handleTelemetry(text);
-        }
-      );
-
-      logMsg('Подключено к ' + (device.name || 'ESP32'));
-      showAppScreen(device.name || 'ESP32');
-    } catch (err) {
-      const details = err?.message || (typeof err === 'string' ? err : JSON.stringify(err));
-      logMsg('Ошибка BLE: ' + details);
-      setConnectStatus('Ошибка подключения: ' + details, true);
-    }
-    return;
-  }
-
-  if (!navigator.bluetooth) {
-    setConnectStatus('Web Bluetooth не поддерживается в этом браузере.', true);
-    return;
-  }
   try {
-    setConnectStatus('Поиск устройства ESP32...');
-    logMsg('Поиск устройства ESP32...');
-    bleDevice = await navigator.bluetooth.requestDevice({
-      acceptAllDevices: true,
-      optionalServices: [SERVICE_UUID]
-    });
-    bleDevice.addEventListener('gattserverdisconnected', handleDisconnected);
+    await stopBLEScan();
+    const displayName = getDisplayDeviceName(dev.deviceId, dev.localName || dev.name);
+    setConnectStatus(`Подключение к ${displayName}...`);
+    logMsg(`Подключение к ${displayName} (${dev.deviceId})...`);
 
-    const server = await bleDevice.gatt.connect();
-    const service = await server.getPrimaryService(SERVICE_UUID);
-    const txChar = await service.getCharacteristic(TX_UUID);
-    rxChar = await service.getCharacteristic(RX_UUID);
-
-    await txChar.startNotifications();
-    txChar.addEventListener('characteristicvaluechanged', (event) => {
-      const text = new TextDecoder().decode(event.target.value);
-      handleTelemetry(text);
+    await BleClient.connect({
+      deviceId: dev.deviceId,
+      onDisconnect: () => handleDisconnected()
     });
 
-    logMsg('Подключено к ' + (bleDevice.name || 'ESP32'));
-    showAppScreen(bleDevice.name || 'ESP32');
+    bleDevice = {
+      id: dev.deviceId,
+      rawName: dev.localName || dev.name || 'ESP32',
+      isNativeBle: true
+    };
+
+    logMsg('Включение уведомлений TX...');
+    await BleClient.startNotifications(
+      {
+        deviceId: dev.deviceId,
+        service: SERVICE_UUID,
+        characteristic: TX_UUID
+      },
+      (value) => {
+        const text = new TextDecoder().decode(value);
+        handleTelemetry(text);
+      }
+    );
+
+    logMsg('Подключено к ' + displayName);
+    showAppScreen(dev.deviceId, bleDevice.rawName);
   } catch (err) {
-    logMsg('Ошибка BLE: ' + err.message);
-    setConnectStatus('Ошибка подключения: ' + err.message, true);
+    const details = err?.message || (typeof err === 'string' ? err : JSON.stringify(err));
+    logMsg('Ошибка BLE: ' + details);
+    setConnectStatus('Ошибка подключения: ' + details, true);
   }
+}
+
+async function renameBluetoothConnection() {
+  const input = document.getElementById('ble-custom-name-input');
+  const newName = input.value.trim();
+  if (!newName) {
+    alert('Введите новое название соединения.');
+    return;
+  }
+
+  if (bleDevice?.id) {
+    bleCustomNames[bleDevice.id] = newName;
+    localStorage.setItem('glove_ble_names_v1', JSON.stringify(bleCustomNames));
+    document.getElementById('device-name-label').textContent = newName;
+    if (discoveredDevices.has(bleDevice.id)) {
+      const item = discoveredDevices.get(bleDevice.id);
+      item.localName = newName;
+      discoveredDevices.set(bleDevice.id, item);
+      renderDiscoveredDevices();
+    }
+  }
+
+  logMsg(`Название соединения изменено на "${newName}"`);
+  try {
+    await sendCmd({ cmd: 'set_ble_name', name: newName });
+  } catch (_) {}
 }
 
 async function disconnectBLE() {
@@ -459,8 +643,6 @@ async function disconnectBLE() {
   try {
     if (bleDevice?.isNativeBle && BleClient) {
       await BleClient.disconnect({ deviceId: bleDevice.id });
-    } else if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
-      bleDevice.gatt.disconnect();
     }
   } catch (err) {
     logMsg('Ошибка отключения: ' + (err?.message || JSON.stringify(err)));
@@ -582,29 +764,50 @@ function renderLimits(limits) {
   });
 }
 
-function addStepRow(step = { motor: -1, percent: 50, pauseMs: 300 }) {
+function normalizeStepMotors(step) {
+  if (Array.isArray(step.motors)) {
+    return step.motors
+      .map(n => parseInt(n, 10))
+      .filter(n => n >= 0 && n <= 3);
+  }
+  if (typeof step.motor === 'number') {
+    if (step.motor === -1) return [0, 1, 2, 3];
+    if (step.motor >= 0 && step.motor <= 3) return [step.motor];
+  }
+  return [0, 1, 2, 3];
+}
+
+function addStepRow(step = { motors: [0, 1, 2, 3], percent: 50, pauseMs: 300 }) {
   const container = document.getElementById('steps-list');
+  const selectedMotors = normalizeStepMotors(step);
   const pct = Math.max(0, Math.min(100, parseInt(step.percent ?? 50, 10)));
   const div = document.createElement('div');
   div.className = 'step-item';
   div.innerHTML = `
-    <select class="s-motor">
-      <option value="-1" ${step.motor === -1 ? 'selected' : ''}>Все приводы</option>
-      <option value="0" ${step.motor === 0 ? 'selected' : ''}>Привод #1</option>
-      <option value="1" ${step.motor === 1 ? 'selected' : ''}>Привод #2</option>
-      <option value="2" ${step.motor === 2 ? 'selected' : ''}>Привод #3</option>
-      <option value="3" ${step.motor === 3 ? 'selected' : ''}>Привод #4</option>
-    </select>
-    <div class="slider-wrap">
-      <span class="hint">Сжатие:</span>
-      <input type="range" class="s-pct" min="0" max="100" step="1" value="${pct}" />
-      <span class="pct-value">${pct}%</span>
+    <div class="step-top">
+      <div class="motors-checks">
+        ${[0, 1, 2, 3].map(idx => `
+          <label class="chk-pill">
+            <input type="checkbox" class="s-motor-chk" value="${idx}" ${selectedMotors.includes(idx) ? 'checked' : ''} />
+            <span>#${idx + 1}</span>
+          </label>
+        `).join('')}
+        <button type="button" class="btn-outline btn-sm btn-all-motors">Все</button>
+        <button type="button" class="btn-outline btn-sm btn-clear-motors">Снять</button>
+      </div>
+      <button type="button" class="btn-red btn-sm" onclick="this.parentElement.parentElement.remove()">✕</button>
     </div>
-    <label class="row" style="gap:6px;">
-      <span class="hint">Пауза (мс):</span>
-      <input type="number" class="s-pause" value="${step.pauseMs ?? 300}" min="0" max="10000" style="width:82px;" />
-    </label>
-    <button class="btn-red" onclick="this.parentElement.remove()">✕</button>
+    <div class="step-bottom">
+      <div class="slider-wrap">
+        <span class="hint">Сжатие:</span>
+        <input type="range" class="s-pct" min="0" max="100" step="1" value="${pct}" />
+        <span class="pct-value">${pct}%</span>
+      </div>
+      <label class="row" style="gap:6px;">
+        <span class="hint">Пауза (мс):</span>
+        <input type="number" class="s-pause" value="${step.pauseMs ?? 300}" min="0" max="10000" style="width:86px;" />
+      </label>
+    </div>
   `;
 
   const rangeEl = div.querySelector('.s-pct');
@@ -613,14 +816,38 @@ function addStepRow(step = { motor: -1, percent: 50, pauseMs: 300 }) {
     valEl.textContent = rangeEl.value + '%';
   });
 
+  div.querySelector('.btn-all-motors').addEventListener('click', () => {
+    div.querySelectorAll('.s-motor-chk').forEach(c => { c.checked = true; });
+  });
+  div.querySelector('.btn-clear-motors').addEventListener('click', () => {
+    div.querySelectorAll('.s-motor-chk').forEach(c => { c.checked = false; });
+  });
+
   container.appendChild(div);
 }
 
 function collectStepsFromUI() {
-  return Array.from(document.querySelectorAll('#steps-list .step-item')).map(row => {
+  const rows = Array.from(document.querySelectorAll('#steps-list .step-item'));
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const motors = Array.from(row.querySelectorAll('.s-motor-chk'))
+      .filter(c => c.checked)
+      .map(c => parseInt(c.value, 10));
+
+    if (motors.length === 0) {
+      alert(`Выберите хотя бы один привод галочкой в шаге #${i + 1}.`);
+      return null;
+    }
+  }
+
+  return rows.map(row => {
+    const motors = Array.from(row.querySelectorAll('.s-motor-chk'))
+      .filter(c => c.checked)
+      .map(c => parseInt(c.value, 10));
     const rawPct = parseInt(row.querySelector('.s-pct').value || '0', 10);
     return {
-      motor: parseInt(row.querySelector('.s-motor').value, 10),
+      motors,
+      motor: motors.length === 4 ? -1 : motors[0],
       action: 'compress',
       percent: Math.max(0, Math.min(100, rawPct)),
       pauseMs: Math.max(0, parseInt(row.querySelector('.s-pause').value || '0', 10))
@@ -634,13 +861,14 @@ function resetProgramEditor() {
   document.getElementById('btn-save-custom').textContent = 'Сохранить программу';
   document.getElementById('btn-cancel-edit').style.display = 'none';
   document.getElementById('steps-list').innerHTML = '';
-  addStepRow({ motor: -1, percent: 80, pauseMs: 300 });
-  addStepRow({ motor: -1, percent: 0, pauseMs: 300 });
+  addStepRow({ motors: [0, 1, 2, 3], percent: 80, pauseMs: 300 });
+  addStepRow({ motors: [0, 1, 2, 3], percent: 0, pauseMs: 300 });
 }
 
 function saveCustomProgram() {
   const name = document.getElementById('custom-prog-name').value.trim();
   const steps = collectStepsFromUI();
+  if (!steps) return;
   if (!name) { alert('Введите название программы.'); return; }
   if (steps.length === 0) { alert('Добавьте хотя бы один шаг.'); return; }
 
@@ -680,6 +908,12 @@ function deleteCustomProgram(id) {
   refreshProgramSelect('builtin:1');
 }
 
+function formatMotorsLabel(motors) {
+  if (!Array.isArray(motors) || motors.length === 0) return 'Нет';
+  if (motors.length === 4) return 'Все (#1–#4)';
+  return motors.map(m => `#${m + 1}`).join(', ');
+}
+
 function renderSavedPrograms() {
   const list = document.getElementById('saved-programs-list');
   if (customPrograms.length === 0) {
@@ -689,7 +923,7 @@ function renderSavedPrograms() {
   list.innerHTML = '';
   customPrograms.forEach(p => {
     const desc = p.steps.map(s => {
-      const mText = s.motor === -1 ? 'Все' : `#${s.motor + 1}`;
+      const mText = formatMotorsLabel(normalizeStepMotors(s));
       return `${mText}: ${s.percent}% (пауза ${s.pauseMs} мс)`;
     }).join(' → ');
 
@@ -801,13 +1035,17 @@ function runSessionProgram() {
   if (selVal.startsWith('custom:')) {
     const prog = customPrograms.find(p => p.id === selVal.slice(7));
     if (!prog) return;
+    const normalizedSteps = prog.steps.map(s => ({
+      ...s,
+      motors: normalizeStepMotors(s)
+    }));
     sendCmd({
       cmd: 'run_custom',
       calibrateFirst: shouldCalibrate,
       cycles,
       repsPerCycle: REPS_PER_CYCLE,
       totalRepetitions,
-      program: { id: prog.id, name: prog.name, steps: prog.steps }
+      program: { id: prog.id, name: prog.name, steps: normalizedSteps }
     });
   } else {
     sendCmd({
@@ -890,7 +1128,9 @@ debugModal.addEventListener('click', (e) => {
   if (e.target === debugModal) debugModal.classList.remove('open');
 });
 
-document.getElementById('btn-connect').addEventListener('click', connectBLE);
+document.getElementById('btn-scan').addEventListener('click', startBLEScan);
+document.getElementById('btn-stop-scan').addEventListener('click', stopBLEScan);
+document.getElementById('btn-rename-ble').addEventListener('click', renameBluetoothConnection);
 document.getElementById('btn-disconnect').addEventListener('click', disconnectBLE);
 document.getElementById('btn-begin-session').addEventListener('click', beginSession);
 document.getElementById('btn-run-session-prog').addEventListener('click', runSessionProgram);
