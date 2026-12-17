@@ -758,7 +758,6 @@ let disconnectListenerHandle = null;
 let notifyListenerHandle = null;
 let discoveredDevices = new Map();
 
-// Храним кастомные имена по deviceId и по базовому заводскому имени (например ESP32_GLOVE_BLE)
 let bleCustomNamesById = JSON.parse(localStorage.getItem('glove_ble_names_by_id_v1') || '{}');
 let bleCustomNamesByBase = JSON.parse(localStorage.getItem('glove_ble_names_by_base_v1') || '{}');
 
