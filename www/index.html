@@ -88,6 +88,7 @@
     }
 
     input[type="text"],
+    input[type="password"],
     input[type="number"],
     select,
     textarea {
@@ -101,6 +102,7 @@
     }
 
     input[type="text"]:focus,
+    input[type="password"]:focus,
     input[type="number"]:focus,
     select:focus,
     textarea:focus {
@@ -193,7 +195,6 @@
       color: var(--muted);
     }
 
-    /* Экран подключения */
     #screen-connect {
       min-height: calc(100vh - 50px);
       display: flex;
@@ -284,7 +285,6 @@
       font-weight: 600;
     }
 
-    /* Основной экран */
     #screen-app {
       display: none;
     }
@@ -312,7 +312,6 @@
       margin-top: 14px;
     }
 
-    /* Конструктор с галочками приводов, ползунком и задержкой в секундах */
     .step-item {
       display: flex;
       flex-direction: column;
@@ -413,7 +412,6 @@
       margin-bottom: 10px;
     }
 
-    /* Модальное окно «Для отладки» */
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -581,7 +579,6 @@
   <div class="card">
     <h2>Сессия пациента</h2>
 
-    <!-- ЭТАП 1: ВВОД НОМЕРА ПАЦИЕНТА -->
     <div id="stage-start">
       <div class="row">
         <label>Номер пациента:
@@ -591,7 +588,6 @@
       </div>
     </div>
 
-    <!-- ЭТАП 2: РАБОТА В СЕССИИ -->
     <div id="stage-active" class="session-panel" style="display:none;">
       <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
         <span class="badge ok">Пациент: <span id="active-patient-label"></span></span>
@@ -618,7 +614,6 @@
       </div>
     </div>
 
-    <!-- ЭТАП 3: ОТЗЫВ ПОСЛЕ НАЖАТИЯ «ЗАВЕРШИТЬ СЕССИЮ» -->
     <div id="stage-review" class="review-box" style="display:none;">
       <div style="font-weight: 700; margin-bottom: 8px;">
         Оставьте отзыв по итогам сессии (без персональных данных):
@@ -662,6 +657,23 @@
     <div class="modal-header">
       <h2>Для отладки</h2>
       <button id="btn-close-debug" class="btn-gray">Закрыть</button>
+    </div>
+
+    <!-- БАЗА ДАННЫХ И СЕРВЕР -->
+    <div class="card">
+      <h2>Сервер и база данных сессий</h2>
+      <div class="row" style="margin-bottom: 10px;">
+        <label style="flex: 1; min-width: 220px;">URL сервера:
+          <input id="api-url-input" type="text" placeholder="http://193.200.74.44:8088" style="width: 100%; margin-top: 4px;" />
+        </label>
+        <label style="flex: 1; min-width: 180px;">API-ключ:
+          <input id="api-key-input" type="password" placeholder="API ключ" style="width: 100%; margin-top: 4px;" />
+        </label>
+      </div>
+      <div class="row">
+        <button id="btn-save-api-cfg" class="btn-blue">Сохранить настройки сервера</button>
+        <button id="btn-sync-pending" class="btn-green">Отправить несинхронизированные</button>
+      </div>
     </div>
 
     <!-- НАЗВАНИЕ BLUETOOTH-СОЕДИНЕНИЯ -->
@@ -728,6 +740,15 @@ const TX_UUID      = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
 const RX_UUID      = 'beb5483e-36e1-4688-b7f5-ea07361b26a9';
 const REPS_PER_CYCLE = 10;
 
+const DEFAULT_API_URL = 'http://193.200.74.44:8088';
+const DEFAULT_API_KEY = 'a5437f32c9a7c17ec2d7a0114657c886';
+
+const savedApiCfg = JSON.parse(localStorage.getItem('glove_api_cfg_v1') || 'null');
+let apiConfig = {
+  url: savedApiCfg?.url || DEFAULT_API_URL,
+  key: savedApiCfg?.key || DEFAULT_API_KEY
+};
+
 let bleDevice = null;
 let bleInitialized = false;
 let isScanningActive = false;
@@ -750,6 +771,71 @@ let currentRunningProgName = null;
 let currentRunningTargetCycles = 0;
 let currentRunningDoneCycles = 0;
 let currentRunningRepsBuffer = 0;
+
+function initApiInputs() {
+  document.getElementById('api-url-input').value = apiConfig.url || DEFAULT_API_URL;
+  document.getElementById('api-key-input').value = apiConfig.key || DEFAULT_API_KEY;
+}
+
+function saveApiConfig() {
+  const rawUrl = (document.getElementById('api-url-input').value || '').trim().replace(/\/+$/, '');
+  const key = (document.getElementById('api-key-input').value || '').trim();
+  if (!rawUrl) {
+    alert('Укажите URL сервера.');
+    return;
+  }
+  apiConfig = { url: rawUrl, key };
+  localStorage.setItem('glove_api_cfg_v1', JSON.stringify(apiConfig));
+  logMsg(`Сохранены настройки сервера: ${rawUrl}`);
+  syncPendingSessions();
+}
+
+async function sendSessionToServer(sessionObj) {
+  const baseUrl = (apiConfig.url || DEFAULT_API_URL).replace(/\/+$/, '');
+  const headers = { 'Content-Type': 'application/json' };
+  const apiKey = apiConfig.key || DEFAULT_API_KEY;
+  if (apiKey) {
+    headers['X-API-Key'] = apiKey;
+  }
+
+  const resp = await fetch(`${baseUrl}/api/sessions`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      id: sessionObj.id,
+      timestamp: sessionObj.timestamp,
+      patientId: sessionObj.patientId,
+      cyclesByProgram: sessionObj.cyclesByProgram || {},
+      comment: sessionObj.comment || '',
+      deviceName: bleDevice ? getDisplayDeviceName(bleDevice.id, bleDevice.rawName) : ''
+    })
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => '');
+    throw new Error(`HTTP ${resp.status} ${errText}`);
+  }
+  return resp.json();
+}
+
+async function syncPendingSessions() {
+  let changed = false;
+  for (const s of sessions) {
+    if (s.synced) continue;
+    try {
+      await sendSessionToServer(s);
+      s.synced = true;
+      changed = true;
+      logMsg(`Сессия ${s.patientId} отправлена на сервер.`);
+    } catch (err) {
+      logMsg(`Ошибка отправки сессии ${s.patientId}: ${err.message}`);
+    }
+  }
+  if (changed) {
+    localStorage.setItem('glove_sessions_v3', JSON.stringify(sessions));
+    renderSessions();
+  }
+}
 
 function bytesToHex(bytes) {
   return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(' ');
@@ -1441,21 +1527,22 @@ function cancelFinishSession() {
   document.getElementById('stage-review').style.display = 'none';
 }
 
-function confirmFinishSession() {
+async function confirmFinishSession() {
   const comment = document.getElementById('doctor-comment').value.trim();
 
-  sessions.unshift({
+  const newSession = {
     id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
     timestamp: new Date().toLocaleString(),
     patientId: currentPatientId,
     cyclesByProgram: { ...cyclesByProgram },
     comment,
     synced: false
-  });
+  };
 
+  sessions.unshift(newSession);
   localStorage.setItem('glove_sessions_v3', JSON.stringify(sessions));
   renderSessions();
-  logMsg(`Сессия ${currentPatientId} сохранена.`);
+  logMsg(`Сессия ${currentPatientId} сохранена локально.`);
 
   sessionActive = false;
   currentPatientId = '';
@@ -1467,6 +1554,8 @@ function confirmFinishSession() {
   document.getElementById('stage-review').style.display = 'none';
   document.getElementById('stage-active').style.display = 'none';
   document.getElementById('stage-start').style.display = 'block';
+
+  await syncPendingSessions();
 }
 
 function renderSessions() {
@@ -1496,6 +1585,8 @@ debugModal.addEventListener('click', (e) => {
   if (e.target === debugModal) debugModal.classList.remove('open');
 });
 
+document.getElementById('btn-save-api-cfg').addEventListener('click', saveApiConfig);
+document.getElementById('btn-sync-pending').addEventListener('click', syncPendingSessions);
 document.getElementById('btn-rename-ble').addEventListener('click', renameBluetoothConnection);
 document.getElementById('btn-disconnect').addEventListener('click', disconnectBLE);
 document.getElementById('btn-begin-session').addEventListener('click', beginSession);
@@ -1508,6 +1599,7 @@ document.getElementById('btn-save-custom').addEventListener('click', saveCustomP
 document.getElementById('btn-cancel-edit').addEventListener('click', resetProgramEditor);
 document.getElementById('btn-clear-log').addEventListener('click', () => { document.getElementById('log').innerHTML = ''; });
 
+initApiInputs();
 buildManualControls();
 refreshProgramSelect();
 renderSavedPrograms();
