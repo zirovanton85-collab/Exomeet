@@ -6,110 +6,324 @@
   <title>Управление реабилитационной перчаткой</title>
   <style>
     :root {
-      --bg: #f4f6f9;
-      --card: #ffffff;
+      --bg: #eef2f7;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
       --primary: #2563eb;
-      --ok: #16a34a;
-      --warn: #d97706;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --ok: #15803d;
+      --ok-soft: #dcfce7;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
       --danger: #dc2626;
+      --danger-soft: #fee2e2;
       --muted: #64748b;
+      --text: #0f172a;
       --border: #e2e8f0;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 10px 25px rgba(15, 23, 42, 0.08);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, Arial, sans-serif; }
-    body { margin: 0; padding: 14px; background: var(--bg); color: #0f172a; min-height: 100vh; }
-    .container { max-width: 920px; margin: 0 auto; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06); }
-    h1 { font-size: 21px; margin: 0 0 8px; }
-    h2 { font-size: 16px; margin: 0 0 12px; }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    input[type="text"], input[type="number"], select, textarea { padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }
-    textarea { width: 100%; min-height: 76px; resize: vertical; }
-    button { border: none; border-radius: 9px; padding: 10px 15px; font-size: 14px; font-weight: 600; color: #fff; cursor: pointer; user-select: none; touch-action: manipulation; }
-    button.btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 7px; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    * {
+      box-sizing: border-box;
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 18px 14px 32px;
+      background:
+        radial-gradient(circle at top left, rgba(37, 99, 235, 0.07), transparent 42%),
+        radial-gradient(circle at top right, rgba(21, 128, 61, 0.06), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 940px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      margin: 0 0 8px;
+    }
+
+    h2 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin: 0 0 14px;
+      color: var(--text);
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    label {
+      font-size: 14px;
+      font-weight: 500;
+      color: #334155;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      background: var(--surface);
+      color: var(--text);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 82px;
+      resize: vertical;
+    }
+
+    button {
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+      user-select: none;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button.btn-sm {
+      padding: 7px 11px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
     .btn-blue { background: var(--primary); }
+    .btn-blue:hover:not(:disabled) { background: var(--primary-hover); }
     .btn-green { background: var(--ok); }
+    .btn-green:hover:not(:disabled) { filter: brightness(0.95); }
     .btn-amber { background: var(--warn); }
+    .btn-amber:hover:not(:disabled) { filter: brightness(0.95); }
     .btn-red { background: var(--danger); }
+    .btn-red:hover:not(:disabled) { filter: brightness(0.95); }
     .btn-gray { background: var(--muted); }
-    .btn-outline { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
-    .badge { padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #e2e8f0; color: #1e293b; }
-    .badge.ok { background: #dcfce7; color: #166534; }
-    .hint { font-size: 13px; color: var(--muted); }
+    .btn-gray:hover:not(:disabled) { filter: brightness(0.95); }
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid #cbd5e1;
+    }
+    .btn-outline:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: #94a3b8;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    .badge.ok {
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+
+    .badge.ok::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .hint {
+      font-size: 13px;
+      color: var(--muted);
+    }
 
     /* Экран подключения */
     #screen-connect {
-      min-height: calc(100vh - 28px);
+      min-height: calc(100vh - 50px);
       display: flex;
       align-items: center;
       justify-content: center;
     }
+
     .connect-card {
       width: 100%;
       max-width: 520px;
-      padding: 24px 20px;
+      padding: 26px 22px;
+      box-shadow: var(--shadow-md);
     }
-    .connect-title { font-size: 22px; font-weight: 700; margin: 0 0 12px; text-align: center; }
+
+    .connect-title {
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 0 0 14px;
+      text-align: center;
+    }
+
     .ble-panel {
       border: 1px solid var(--border);
-      border-radius: 12px;
-      background: #f8fafc;
-      padding: 12px;
+      border-radius: 14px;
+      background: var(--surface-subtle);
+      padding: 14px;
     }
+
     .ble-header-line {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      padding-bottom: 8px;
+      padding-bottom: 10px;
       border-bottom: 1px solid var(--border);
     }
+
     .ble-list {
-      margin-top: 10px;
+      margin-top: 12px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      max-height: 280px;
+      gap: 9px;
+      max-height: 290px;
       overflow-y: auto;
     }
+
     .ble-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      background: #fff;
+      gap: 12px;
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
-    .ble-item-name { font-weight: 700; font-size: 14px; }
-    .ble-item-meta { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
-    .connect-status { margin-top: 12px; font-size: 13px; color: var(--muted); min-height: 20px; text-align: center; }
-    .connect-error { color: var(--danger); font-weight: 600; }
+
+    .ble-item:hover {
+      border-color: #93c5fd;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08);
+    }
+
+    .ble-item-name {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    .ble-item-meta {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin-top: 2px;
+    }
+
+    .connect-status {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 20px;
+      text-align: center;
+    }
+
+    .connect-error {
+      color: var(--danger);
+      font-weight: 600;
+    }
 
     /* Основной экран */
-    #screen-app { display: none; }
+    #screen-app {
+      display: none;
+    }
+
     .top-bar {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
     }
-    .session-panel { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
-    .review-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px; padding: 12px; margin-top: 12px; }
 
-    /* Конструктор с галочками приводов и ползунком */
+    .session-panel {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    .review-box {
+      background: var(--warn-soft);
+      border: 1px solid #fcd34d;
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-top: 14px;
+    }
+
+    /* Конструктор с галочками приводов, ползунком и задержкой в секундах */
     .step-item {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      background: #f8fafc;
+      gap: 12px;
+      background: var(--surface-subtle);
       border: 1px solid var(--border);
-      padding: 12px;
-      border-radius: 10px;
-      margin-bottom: 10px;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      margin-bottom: 12px;
     }
+
     .step-top {
       display: flex;
       flex-wrap: wrap;
@@ -117,100 +331,206 @@
       align-items: center;
       gap: 8px;
     }
+
     .motors-checks {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
     }
+
     .chk-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 10px;
+      padding: 7px 11px;
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #fff;
+      border-radius: 9px;
+      background: var(--surface);
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
+      transition: all 0.15s ease;
     }
+
+    .chk-pill:has(input:checked) {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
     .chk-pill input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
       accent-color: var(--primary);
       cursor: pointer;
       margin: 0;
     }
+
     .step-bottom {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 12px;
       align-items: center;
     }
+
     .slider-wrap {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       flex: 1;
-      min-width: 190px;
+      min-width: 200px;
     }
+
     .slider-wrap input[type="range"] {
       flex: 1;
       accent-color: var(--primary);
       cursor: pointer;
+      height: 6px;
     }
+
     .pct-value {
-      min-width: 44px;
+      min-width: 46px;
       text-align: right;
-      font-weight: 700;
+      font-weight: 800;
       font-size: 14px;
       color: var(--primary);
+      background: var(--primary-soft);
+      padding: 3px 8px;
+      border-radius: 7px;
     }
-    .prog-chip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #f8fafc; margin-bottom: 8px; }
+
+    .prog-chip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      margin-bottom: 10px;
+    }
 
     /* Модальное окно «Для отладки» */
     .modal-backdrop {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.55);
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(4px);
       z-index: 1000;
       padding: 14px;
       overflow-y: auto;
       align-items: flex-start;
       justify-content: center;
     }
-    .modal-backdrop.open { display: flex; }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
     .modal-content {
       background: var(--bg);
       width: 100%;
-      max-width: 920px;
-      border-radius: 14px;
-      padding: 16px;
+      max-width: 940px;
+      border-radius: 20px;
+      padding: 18px;
       margin: 16px auto;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+      box-shadow: var(--shadow-md);
+      border: 1px solid rgba(255, 255, 255, 0.6);
     }
+
     .modal-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
-    .modal-header h2 { margin: 0; font-size: 18px; }
 
-    .motors-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
-    .motor-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: #f8fafc; }
-    .lim { display: inline-block; font-size: 12px; padding: 3px 7px; border-radius: 6px; margin-top: 6px; font-weight: 600; }
-    .lim.on { background: #dcfce7; color: #166534; }
-    .lim.off { background: #fee2e2; color: #991b1b; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
-    th, td { border: 1px solid var(--border); padding: 7px 8px; text-align: left; vertical-align: top; }
-    th { background: #f1f5f9; }
-    .log { background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 10px; height: 150px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 12px; }
-    .log-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
-    .log-header h2 { margin: 0; }
+    .modal-header h2 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 750;
+    }
+
+    .motors-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 10px;
+    }
+
+    .motor-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      background: var(--surface-subtle);
+    }
+
+    .lim {
+      display: inline-block;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-top: 8px;
+      margin-right: 4px;
+      font-weight: 600;
+    }
+
+    .lim.on {
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+
+    .lim.off {
+      background: var(--danger-soft);
+      color: #991b1b;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-subtle);
+      font-weight: 700;
+    }
+
+    .log {
+      background: #0b1220;
+      color: #e2e8f0;
+      border-radius: var(--radius-md);
+      padding: 12px;
+      height: 160px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .log-header h2 {
+      margin: 0;
+    }
   </style>
 </head>
 <body>
@@ -244,7 +564,7 @@
   <div class="card">
     <div class="top-bar">
       <div>
-        <h1 style="margin-bottom: 4px;">Реабилитационная перчатка</h1>
+        <h1 style="margin-bottom: 6px;">Реабилитационная перчатка</h1>
         <div class="row" style="gap: 8px;">
           <span id="ble-status" class="badge ok">BLE: подключено</span>
           <span id="device-name-label" class="hint"></span>
@@ -273,21 +593,21 @@
 
     <!-- ЭТАП 2: РАБОТА В СЕССИИ -->
     <div id="stage-active" class="session-panel" style="display:none;">
-      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+      <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
         <span class="badge ok">Пациент: <span id="active-patient-label"></span></span>
         <span id="calib-badge" class="badge">Калибровка: при первом старте</span>
       </div>
 
-      <div class="row" style="margin-bottom: 10px;">
+      <div class="row" style="margin-bottom: 12px;">
         <label>Программа:
           <select id="session-program-select"></select>
         </label>
         <label>Циклов (1 цикл = 10 повт.):
-          <input id="session-cycles-target" type="number" min="1" max="100" value="2" style="width: 80px;" />
+          <input id="session-cycles-target" type="number" min="1" max="100" value="2" style="width: 84px;" />
         </label>
       </div>
 
-      <div id="session-progress-summary" class="hint" style="margin-bottom: 12px;">
+      <div id="session-progress-summary" class="hint" style="margin-bottom: 14px;">
         Выполнено в сессии: пока нет запусков
       </div>
 
@@ -300,11 +620,11 @@
 
     <!-- ЭТАП 3: ОТЗЫВ ПОСЛЕ НАЖАТИЯ «ЗАВЕРШИТЬ СЕССИЮ» -->
     <div id="stage-review" class="review-box" style="display:none;">
-      <div style="font-weight: 700; margin-bottom: 6px;">
+      <div style="font-weight: 700; margin-bottom: 8px;">
         Оставьте отзыв по итогам сессии (без персональных данных):
       </div>
       <textarea id="doctor-comment" placeholder="Комментарий врача о работе перчатки и переносимости..."></textarea>
-      <div class="row" style="margin-top: 8px;">
+      <div class="row" style="margin-top: 10px;">
         <button id="btn-confirm-finish" class="btn-blue">Завершить сессию и записать в таблицу</button>
         <button id="btn-cancel-finish" class="btn-gray">Назад</button>
       </div>
@@ -314,11 +634,11 @@
   <!-- КОНСТРУКТОР И СПИСОК СВОИХ ПРОГРАММ -->
   <div class="card">
     <h2>Свои программы движения</h2>
-    <p class="hint" style="margin: 0 0 12px;">
-      Отметьте нужные приводы галочками и задайте уровень сжатия ползунком (0% — полностью разжато, 100% — полное сжатие).
+    <p class="hint" style="margin: 0 0 14px;">
+      Отметьте нужные приводы галочками, задайте уровень сжатия ползунком (0% — разжато, 100% — полное сжатие) и задержку в секундах.
     </p>
 
-    <div class="row" style="margin-bottom: 12px;">
+    <div class="row" style="margin-bottom: 14px;">
       <label>Название:
         <input id="custom-prog-name" type="text" placeholder="Например: Плавный хват" />
       </label>
@@ -329,7 +649,7 @@
 
     <div id="steps-list"></div>
 
-    <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+    <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;">
     <h2>Сохранённые программы</h2>
     <div id="saved-programs-list"></div>
   </div>
@@ -442,6 +762,11 @@ function hexToText(hexStr) {
     bytes[i] = parseInt(clean.substr(i * 2, 2), 16);
   }
   return new TextDecoder().decode(bytes);
+}
+
+function formatDelaySec(pauseMs) {
+  const sec = Math.max(0, (Number(pauseMs) || 0) / 1000);
+  return Number(sec.toFixed(2)) + ' с';
 }
 
 function getDisplayDeviceName(deviceId, rawName) {
@@ -821,6 +1146,7 @@ function addStepRow(step = { motors: [0, 1, 2, 3], percent: 50, pauseMs: 300 }) 
   const container = document.getElementById('steps-list');
   const selectedMotors = normalizeStepMotors(step);
   const pct = Math.max(0, Math.min(100, parseInt(step.percent ?? 50, 10)));
+  const pauseSec = Math.max(0, Number(((step.pauseMs ?? 300) / 1000).toFixed(2)));
   const div = document.createElement('div');
   div.className = 'step-item';
   div.innerHTML = `
@@ -844,8 +1170,8 @@ function addStepRow(step = { motors: [0, 1, 2, 3], percent: 50, pauseMs: 300 }) 
         <span class="pct-value">${pct}%</span>
       </div>
       <label class="row" style="gap:6px;">
-        <span class="hint">Пауза (мс):</span>
-        <input type="number" class="s-pause" value="${step.pauseMs ?? 300}" min="0" max="10000" style="width:86px;" />
+        <span class="hint">Пауза (с):</span>
+        <input type="number" class="s-pause-sec" value="${pauseSec}" min="0" max="10" step="0.1" style="width:86px;" />
       </label>
     </div>
   `;
@@ -885,12 +1211,14 @@ function collectStepsFromUI() {
       .filter(c => c.checked)
       .map(c => parseInt(c.value, 10));
     const rawPct = parseInt(row.querySelector('.s-pct').value || '0', 10);
+    const rawSec = Math.max(0, parseFloat(row.querySelector('.s-pause-sec').value || '0'));
+    const pauseMs = Math.round(rawSec * 1000);
     return {
       motors,
       motor: motors.length === 4 ? -1 : motors[0],
       action: 'compress',
       percent: Math.max(0, Math.min(100, rawPct)),
-      pauseMs: Math.max(0, parseInt(row.querySelector('.s-pause').value || '0', 10))
+      pauseMs
     };
   });
 }
@@ -964,7 +1292,7 @@ function renderSavedPrograms() {
   customPrograms.forEach(p => {
     const desc = p.steps.map(s => {
       const mText = formatMotorsLabel(normalizeStepMotors(s));
-      return `${mText}: ${s.percent}% (пауза ${s.pauseMs} мс)`;
+      return `${mText}: ${s.percent}% (пауза ${formatDelaySec(s.pauseMs)})`;
     }).join(' → ');
 
     const div = document.createElement('div');
